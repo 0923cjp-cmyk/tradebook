@@ -1943,6 +1943,7 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
   </button>
   <div id="settings-menu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--bg-1);border:1px solid var(--border);border-radius:10px;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,0.4);z-index:500;padding:6px;">
+    <button class="settings-menu-item" id="btn-rithmic-sync" type="button">Rithmic · 成交同步</button>
     <button class="settings-menu-item" id="btn-export">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       Export JSON
@@ -6323,6 +6324,11 @@
     updateStrategyDropdown();
     navTo('dashboard');
     applyLang();
+    const rithmicButton = document.getElementById('btn-rithmic-sync');
+    if (rithmicButton) rithmicButton.onclick = () => {
+      document.getElementById('settings-menu').style.display = 'none';
+      window.TradeBookRithmic.open(user.uid);
+    };
     // Load econ calendar (non-blocking)
     loadEconCalendar().catch(() => {});
   }
@@ -7114,5 +7120,6 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 })();
 </script>
+<script src="./integrations/rithmic/panel.js"></script>
 </body>
 </html>
