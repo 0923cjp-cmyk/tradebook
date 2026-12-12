@@ -1,9 +1,10 @@
-"""Single-user, loopback-only Rithmic login. Never serve this from GitHub Pages."""
+"""Single-user, loopback-only broker login. Never serve this from GitHub Pages."""
 import asyncio
 import logging
 import math
 import secrets
 import webbrowser
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -34,7 +35,7 @@ async def systems():
 class Session:
     def __init__(self):
         self.secret = secrets.token_urlsafe(32)
-        self.client = self.task = None
+        self.client = self.task = self.tv_token = None
         self.lock = asyncio.Lock()
 
     async def close(self, app=None):
@@ -45,6 +46,7 @@ class Session:
         if self.client:
             await self.client.disconnect()
             self.client = None
+        self.tv_token = None
         bridge.state = None
         bridge.KEY = secrets.token_urlsafe(24)
 
@@ -62,6 +64,12 @@ class Session:
                 or req.content_type != "application/json"):
             raise web.HTTPForbidden()
         action = req.match_info["action"]
+        if action == "systems":
+            try:
+                options = await self.handle(action,{})
+            except Exception:
+                options = {"error":"无法获取列表，可手动填写 System。"}
+            return web.json_response(options)
         async with self.lock:
             try:
                 result = await self.handle(action, await req.json())
@@ -76,7 +84,20 @@ class Session:
     async def handle(self, action, body):
         if action == "systems":
             return {"systems": await asyncio.wait_for(systems(), 12)}
-        if action == "login" and not self.client:
+        if action == "login" and not self.client and not self.tv_token:
+            if body.get("platform") == "tradovate":
+                self.env = body["env"]
+                try:
+                    if body.get("method") == "api":
+                        device = Path.home()/".tradebook-device-id"
+                        if not device.exists():
+                            device.write_text(str(uuid.uuid4()),encoding="ascii")
+                        body["deviceId"] = str(uuid.UUID(device.read_text(encoding="ascii").strip()))
+                    self.tv_token, names = await asyncio.to_thread(bridge.tv_login, body)
+                except Exception:
+                    return {"error":"Tradovate 连接失败。请检查 Demo / Live、API 权限和凭据有效期。"}
+                self.accounts = sorted(names)
+                return {"accounts":self.accounts, "names":names}
             self.system = body["system"].strip()
             user = body["user"].strip()
             if not user or not body["password"] or not self.system:
@@ -87,15 +108,18 @@ class Session:
             if not self.accounts:
                 raise ValueError()
             return {"accounts": self.accounts}
-        if action == "start" and self.client and not self.task:
+        if action == "start" and (self.client or self.tv_token) and not self.task:
             account, fee = body["account"], float(body["fee"])
             start = datetime.fromisoformat(body["start"])
             now = datetime.now(timezone.utc)
             if (account not in self.accounts or not math.isfinite(fee) or fee < 0 or
                     body["flat"] is not True or not start.tzinfo or not now-timedelta(hours=24) <= start <= now):
                 raise ValueError()
-            self.task = asyncio.create_task(bridge.stream(self.client, "Rithmic",
-                           self.system+"/"+account, account, start, fee))
+            if self.tv_token:
+                feed = bridge.stream(None,"Tradovate "+self.env,account,account,start,fee,self.env,self.tv_token)
+            else:
+                feed = bridge.stream(self.client,"Rithmic",self.system+"/"+account,account,start,fee)
+            self.task = asyncio.create_task(feed)
             return {"started":True}
         if action == "status" and self.task:
             if self.task.done():
