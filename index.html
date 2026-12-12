@@ -1943,6 +1943,7 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
   </button>
   <div id="settings-menu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--bg-1);border:1px solid var(--border);border-radius:10px;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,0.4);z-index:500;padding:6px;">
+    <button class="settings-menu-item" id="btn-sync">自动同步 · 成交记录</button>
     <button class="settings-menu-item" id="btn-export">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       Export JSON
@@ -3170,6 +3171,7 @@
     if (!ref) return [];
     try {
       const snap = await ref.get();
+      revision = snap.data()?.updatedAt ?? null;
       if (!snap.exists) return [];
       const arr = snap.data().trades || [];
       return arr.filter(t => t && t.id && t.symbol);
@@ -3179,17 +3181,99 @@
     }
   }
 
-  let _saveTimer = null;
+  let revision, queue = Promise.resolve(), generation = 0, session = null;
   function saveTrades() {
-    clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(async () => {
-      const ref = getTradeRef();
-      if (!ref) return;
-      try { await ref.set({ trades, updatedAt: Date.now() }); }
-      catch(e) { showToast('Save failed: ' + e.message, 'error'); }
-    }, 500);
+    generation++;
+    const snapshot = JSON.parse(JSON.stringify(trades));
+    const owner = currentUser.uid;
+    queue = queue.then(() => persist(snapshot, owner))
+      .catch(e => showToast('保存失败，请先导出备份。' + e.message, 'error'));
   }
 
+  async function persist(snapshot, owner, active = () => true) {
+    const ref = getTradeRef();
+    const next = Math.max(Date.now(), (revision || 0) + 1);
+    await window._db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!active() || owner !== currentUser.uid || owner !== firebase.auth().currentUser?.uid)
+        throw Error('同步已取消');
+      if (revision === undefined || (snap.data()?.updatedAt ?? null) !== revision)
+        throw Error('云端记录有变化，请刷新后核对');
+      tx.set(ref, {trades:snapshot, updatedAt:next}, {merge:true});
+    });
+    revision = next;
+  }
+
+  function stopFeed(message) {
+    clearTimeout(session?.timer);
+    session = null;
+    $('sync-info').textContent = message;
+    $('btn-sync').textContent = '自动同步 · ' + message.slice(0,6);
+  }
+
+  function parseRow(row, source) {
+    if (!/^sync-[a-f0-9]{64}$/.test(row.id) ||
+        !/^(ES|MES|NQ|MNQ|YM|MYM|RTY|M2K|GC|MGC|SI|CL|MCL|NG)$/.test(row.symbol) ||
+        !new RegExp('^'+row.symbol+'[FGHJKMNQUVXZ][0-9]{1,4}$').test(row.contract) ||
+        !['LONG','SHORT'].includes(row.side) || !Number.isSafeInteger(row.qty) || row.qty<=0 ||
+        ![row.entry,row.exit,row.fee].every(Number.isFinite) || row.entry<=0 || row.exit<=0 ||
+        row.fee<0 || !(Date.parse(row.entryDate)<=Date.parse(row.exitDate))) throw Error('成交格式异常');
+    return {id:row.id, symbol:row.symbol, asset:'futures', side:row.side, qty:row.qty,
+      entry:row.entry, exit:row.exit, fee:row.fee, stop:null, tp:null,
+      entryDate:new Date(row.entryDate).toISOString(), exitDate:new Date(row.exitDate).toISOString(),
+      strategy:'', mood:3, notes:source+' · '+row.contract, images:[], updatedAt:new Date().toISOString()};
+  }
+
+  async function pollFeed(s) {
+    try {
+      const res = await fetch('http://127.0.0.1:18746/journal', {
+        headers:{Authorization:'Bearer '+s.key}, cache:'no-store', signal:AbortSignal.timeout(12000)
+      });
+      if (!res.ok) throw Error(res.status===401?'配对码错误':'数据已过期，请检查本地程序');
+      const data = await res.json();
+      if (session!==s) return;
+      if (!['Rithmic','Tradovate demo','Tradovate live'].includes(data.source) ||
+          !Number.isSafeInteger(data.pending) || !Array.isArray(data.rows)) throw Error('来源异常');
+      const rows = data.rows.map(r => parseRow(r,data.source));
+      const job = queue.then(async () => {
+        if (session!==s) return;
+        const seen = new Set(trades.map(t=>t.id));
+        const fresh = rows.filter(t=>!seen.has(t.id) && seen.add(t.id));
+        if (fresh.length) {
+          const version = generation;
+          const merged = [...trades, ...fresh];
+          await persist(merged,s.owner,()=>session===s && version===generation);
+          if (version!==generation) {
+            revision = undefined;
+            throw Error('编辑冲突，请导出本地备份后刷新');
+          }
+          if (currentUser.uid===s.owner) { trades=merged; render(); }
+        }
+        if (session!==s) return;
+        $('sync-info').textContent = data.source+' · '+new Date().toLocaleTimeString()+
+          ' · 新增 '+fresh.length+' 条 · 未平 '+data.pending+' 手';
+        $('btn-sync').textContent='自动同步 · 运行中';
+        s.timer = setTimeout(()=>pollFeed(s),60000);
+      });
+      queue = job.catch(()=>{});
+      await job;
+    } catch(e) {
+      if(session===s) stopFeed('暂停 · '+(e instanceof TypeError?'请检查本地程序和浏览器权限':e.message));
+    }
+  }
+
+  function setupFeed() {
+    $('btn-sync').onclick=()=>{ $('settings-menu').style.display='none'; $('sync-box').showModal(); };
+    $('sync-stop').onclick=()=>stopFeed('已停止');
+    $('sync-start').onclick=()=>{
+      const key=$('sync-key').value.trim();
+      if (!/^[A-Za-z0-9_-]{32}$/.test(key)) { $('sync-info').textContent='请输入完整的 32 位配对码'; return; }
+      $('sync-key').value='';
+      stopFeed('连接中');
+      session={key,owner:currentUser.uid};
+      pollFeed(session);
+    };
+  }
   // ================================================================
   // Strategies Persistence
   // ================================================================
@@ -6320,6 +6404,7 @@
     strategies = await loadStrategies();
     leaderboard = loadLeaderboard();
     wireEvents();
+    setupFeed();
     updateStrategyDropdown();
     navTo('dashboard');
     applyLang();
@@ -7114,5 +7199,15 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 })();
 </script>
+<dialog id="sync-box" style="margin:auto;width:min(410px,92vw);padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--bg-1);color:var(--text-0);line-height:1.7">
+  <form method="dialog"><button style="float:right" aria-label="关闭">✕</button></form>
+  <h3>成交自动同步</h3>
+  <p>Rithmic / Tradovate · 本机连接</p>
+  <p style="font-size:13px;margin:12px 0"><a href="https://github.com/0923cjp-cmyk/tradebook/archive/refs/heads/main.zip" style="color:#9075ee">下载 Windows 同步程序</a> · <a href="https://github.com/0923cjp-cmyk/tradebook/tree/main/sync" style="color:#9075ee" target="_blank" rel="noopener">安装说明</a><br>电脑安装 Python 3.12 后解压，打开 sync 文件夹，双击 start.cmd。选择 Rithmic 或 Tradovate 并连接账户。此处只填配对码。<br>每分钟检查已平仓成交，请保持电脑、程序和网页运行。</p>
+  <input id="sync-key" type="password" autocomplete="off" placeholder="32 位临时配对码" style="padding:10px;width:100%;border-radius:8px">
+  <p id="sync-info" role="status" style="font-size:13px;margin:12px 0">未连接 · 请先导出 JSON 备份</p>
+  <button id="sync-start" style="padding:9px 15px;border-radius:8px;background:#6452db;color:white">开始同步</button>
+  <button id="sync-stop" style="padding:9px 15px;border-radius:8px">停止</button>
+</dialog>
 </body>
 </html>
