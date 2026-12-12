@@ -62,6 +62,7 @@ th:first-child,td:first-child{text-align:left;padding-left:24px}td:last-child,th
  <div class="top"><h2 id="heading"></h2><button id="hideLink" aria-label="关闭并停止读取">×</button></div>
  <div id="offline">
  <p>① 在官方网页完成登录和验证。TradeBook 不接收你的交易密码。</p>
+ <div id="lucidHelp" hidden style="background:#f4f3ff;padding:12px 16px;border-radius:12px;margin:12px 0;font-size:13px;line-height:1.9"><b>Lucid 账户登录设置</b><br>第三栏 System 选 <b>LucidTrading</b><br>第四栏 Gateway 选 <b>Chicago Area</b><br>请使用 Lucid 后台显示的 Rithmic 交易凭据。<a href="https://lucidtrading.com/rithmic-setup/" style="color:#5641c3" target="_blank" rel="noopener noreferrer">官方说明 ↗</a></div>
  <a id="official" target="_blank" rel="noopener noreferrer" class="primary">打开官方登录 ↗</a>
  <p id="instructions"></p>
  <div class="actions"><button id="watch">选择报表专用文件夹</button><button id="pick">选择 CSV</button><input type="file" id="files" accept=".csv,.tsv" multiple hidden></div>
@@ -174,6 +175,7 @@ function connect(live=false){
  const r=platform==='Rithmic';
  ui('heading').textContent=platform+(live?' · 授权成交':' · 网页登录与报表');
  ui('offline').hidden=live;
+ ui('lucidHelp').hidden=!r;
  ui('official').href=r?'https://rtraderpro.rithmic.com/rtraderpro-web/':'https://trader.tradovate.com/';
  ui('instructions').textContent='② '+(r?'从 Orders History 选择 Completed Orders，保留账号、订单号、买卖、合约、成交量、成交均价、更新时间。':'从 Account Reports 选择 Orders，保留账户、订单号、合约、买卖、已成交量、均价和成交时间。')+'若网页无导出，可复制带表头的记录。';
  ui('environment').hidden=r;
