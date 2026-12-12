@@ -95,12 +95,37 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def tv_request(env, path, token=None, payload=None):
+    require(env in ("demo", "live"), "环境错误")
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    url = f"https://{env}.tradovateapi.com/v1/{path}"
+    req = Request(url, data=json.dumps(payload).encode() if payload else None, headers=headers)
+    with build_opener(NoRedirect).open(req, timeout=12) as response:
+        return json.load(response)
+
+
+def tv_login(body):
+    env = body["env"]
+    if body["method"] == "token":
+        token = body["token"].strip()
+    elif body["method"] == "api":
+        credentials = {k:body[k] for k in ("name","password","appId","cid","sec","deviceId")}
+        require(all(credentials.values()), "请填写完整凭据")
+        credentials.update(cid=int(credentials["cid"]), appVersion="1.0")
+        token = tv_request(env, "auth/accesstokenrequest", payload=credentials)["accessToken"]
+    else:
+        raise ValueError()
+    require(token and not any(c.isspace() for c in token), "令牌无效")
+    accounts = {str(a["id"]):str(a.get("name") or a["id"]) for a in tv_request(env,"account/list",token)}
+    require(accounts, "账户为空")
+    return token, accounts
+
+
 def tradovate(env, token, account):
-    base = "https://" + env + ".tradovateapi.com/v1/"
     def read(path):
-        req = Request(base + path, headers={"Authorization": "Bearer " + token})
-        with build_opener(NoRedirect).open(req, timeout=12) as response:
-            return json.load(response)
+        return tv_request(env, path, token)
     require(any(str(a["id"]) == account for a in read("account/list")), "账户不匹配")
     fills = read("fill/list")
     orders = {o["id"]: str(o["accountId"]) for o in read("order/list")}
@@ -157,6 +182,7 @@ async def stream(client, source, namespace, account, start, fee, env=None, token
     server = HTTPServer(("127.0.0.1", 18746), Handler)
     Thread(target=server.serve_forever, daemon=True).start()
     known, previous = {}, []
+    renew_at = time.monotonic() + 3600
     try:
         while True:
             end = datetime.now(timezone.utc)
@@ -165,6 +191,11 @@ async def stream(client, source, namespace, account, start, fee, env=None, token
                                                     end_time=end, account_id=account)
                 batch = [rfill(f, account) for f in raw if f.fill_id or f.fill_size or f.symbol or f.basket_id]
             else:
+                if time.monotonic() >= renew_at:
+                    auth = await asyncio.to_thread(tv_request, env, "auth/renewaccesstoken", token)
+                    token = auth["accessToken"]
+                    require(token, "令牌未续期")
+                    renew_at = time.monotonic() + 3600
                 batch = await asyncio.to_thread(tradovate, env, token, account)
             for fill in batch:
                 if datetime.fromisoformat(fill[2]) < start:
