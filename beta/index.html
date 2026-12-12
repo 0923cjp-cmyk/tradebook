@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>交易账户 · TradeBook Beta</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1d2034;background:#f6f7fa;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,a,select{font:inherit;color:inherit;cursor:pointer;text-decoration:none;touch-action:manipulation}
+button,select{border:1px solid #e4e5eb;border-radius:11px;background:white;padding:10px 16px;font-weight:550}
+button:hover,a:hover{filter:brightness(.95)}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #b3aaff;outline-offset:2px}
+[hidden]{display:none!important}nav{background:#fffffff0;border-bottom:1px solid #e7e8ee}nav>div,main{max-width:1160px;margin:auto;padding:0 32px}
+.flex,nav>div,.buttons,.brand,.badge,.name,.top{display:flex;align-items:center;gap:12px}
+nav>div,.top{justify-content:space-between}nav>div{height:72px}.brand{gap:9px;font-size:21px;font-weight:750;letter-spacing:-.8px}
+.brand svg{width:34px}.tag{font:700 10px/1.4 Arial;letter-spacing:.6px;color:#6755ce;background:#f0edff;border-radius:6px;padding:4px 7px}
+nav button,nav a{font-size:13px}nav a{color:#646b80}nav .buttons{gap:22px}
+main{padding-top:34px;padding-bottom:50px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-1px}h2{font-size:17px}p,small,.muted{color:#73798d}small{font-size:12px}
+.primary{background:#6249df;color:white;border:1px solid #6249df;box-shadow:0 3px 5px #5032cc18}
+.primary span{font-size:18px;line-height:1;vertical-align:-1px;margin-right:6px}
+.platforms{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0 26px}
+.provider{display:flex;align-items:center;text-align:left;justify-content:space-between;gap:10px;position:relative;border-radius:17px;padding:19px 22px;box-shadow:0 2px 5px #30446703}
+.provider[aria-pressed=true]{border-color:#735dec;background:linear-gradient(120deg,#fff,#f5f3ff);box-shadow:inset 0 0 0 .5px #735dec}
+.name{gap:13px}.logo{display:grid;place-items:center;width:43px;height:43px;border-radius:13px;background:#172542;color:white;font:italic 800 24px Arial}.cyan{background:#046c77}
+.name b{font-size:17px;display:block;letter-spacing:-.3px}.name small{display:block;font-weight:400}
+.tick{border-radius:50%;height:18px;width:18px;border:1px solid #d4d6e0;flex-shrink:0}
+[aria-pressed=true] .tick{background:#6952e6;border:4px solid white;box-shadow:0 0 0 1px #6952e6}
+.seg{background:#eaeaf1;border-radius:11px;padding:4px;display:inline-flex;gap:2px}
+.seg button{background:none;border:0;color:#73798d;font-size:13px;padding:7px 16px;border-radius:8px}
+.seg button[aria-pressed=true]{color:#23263b;background:white;box-shadow:0 1px 3px #28265316}
+.badge{gap:6px;font-size:12px;color:#906126}.badge:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}.badge.live{color:#4d5671}
+.panel{background:white;border:1px solid #e8e9ef;border-radius:18px;overflow:hidden;margin-top:14px;box-shadow:0 2px 5px #22285202}
+.grid{display:grid;grid-template-columns:2fr 1fr}
+.chart{padding:24px;min-width:0}.amount{font-size:32px;font-weight:620;letter-spacing:-1.3px;margin:4px 0}
+.metrics{border-left:1px solid #eeeef4;padding:10px 26px;display:flex;flex-direction:column;justify-content:center}
+.metrics .top{padding:20px 0;border-bottom:1px solid #eeeef4;color:#72788a}.metrics .top:last-child{border:0}
+.metrics strong{font-size:20px;color:#1d2034;letter-spacing:-.6px}#plot{height:162px;position:relative;margin-top:9px}
+#plot svg{width:100%;height:100%;overflow:visible;display:block}#axis{color:#848a9c;font-size:11px;margin-top:6px}
+#gains{padding:4px 8px;font-size:12px;color:#747a91;background:#f6f7fa;border-radius:6px}
+#records .top{padding:20px 24px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{text-align:right;padding:13px 18px;border-top:1px solid #eff0f4}th{background:#fafafd;color:#767d91;font-size:12px;font-weight:500}
+th:first-child,td:first-child{text-align:left;padding-left:24px}td:last-child,th:last-child{padding-right:24px}td:last-child{font-weight:650}
+.plus{color:#008768}.minus{color:#c44559}#empty{padding:56px 24px;text-align:center}#empty p{margin:9px auto 20px;max-width:410px}
+#foot{font-size:12px;margin:15px 3px}dialog{color:inherit;width:min(92vw,430px);border:0;border-radius:21px;padding:26px;box-shadow:0 18px 75px #21203630}dialog::backdrop{background:#19183259;backdrop-filter:blur(4px)}dialog p{margin:16px 0;font-size:14px;line-height:1.8}dialog h2{font-size:20px}dialog .primary{width:100%}#close{font-size:20px;padding:1px 9px}
+#msg{color:#b63841;margin-top:12px}select{font-size:12px;padding:7px 10px}#tooltip{background:#22233b;color:white;font-size:12px;padding:5px 9px;border-radius:7px;position:absolute;pointer-events:none;top:0;white-space:nowrap}
+@media(max-width:720px){nav>div,main{padding-left:15px;padding-right:15px}nav>div{height:60px}.brand{font-size:18px;gap:6px}.brand svg{width:28px}nav .buttons{gap:10px}nav a{display:none}nav button{padding:7px 11px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main{padding-top:22px}h1{font-size:23px}.platforms{gap:9px;margin:16px 0 20px}.provider{padding:14px 12px;gap:4px;align-items:start}.name{display:block}.name b{font-size:16px;margin:9px 0 3px}.name small{font-size:11px}.logo{width:32px;height:32px;border-radius:9px;font-size:19px}.tick{height:14px;width:14px}.grid{display:block}.metrics{display:grid;grid-template-columns:repeat(3,1fr);padding:0 0 14px;border:0}.metrics .top{display:grid;justify-content:center;text-align:center;gap:4px;padding:4px 0;border:0;border-right:1px solid #eeeef4;font-size:12px}.metrics strong{font-size:16px}.chart{padding:18px}.amount{font-size:28px}#plot{height:130px}.seg button{padding:6px 10px}.primary{padding:9px 13px}.badge{font-size:11px}#records .top{padding:16px}th,td{padding:11px 12px}th:first-child,td:first-child{padding-left:16px}table td:nth-child(4),table td:nth-child(5),table td:nth-child(6),table th:nth-child(4),table th:nth-child(5),table th:nth-child(6){display:none}td:last-child,th:last-child{padding-right:16px}.tag{font-size:9px}#gains{font-size:11px}}
+</style></head><body>
+<nav><div><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#634bea"/><path d="M8 12h20M17 13v14" fill="none" stroke="white" stroke-width="4.5"/><path d="M22 24l6-6" stroke="#96f2cf" stroke-width="4.5"/></svg>TradeBook <span class="tag">BETA</span></div><div class="buttons"><a href="../">返回交易日志 ↗</a><button id="login">登录日志</button></div></div></nav>
+<main>
+<div class="top"><h1>交易账户</h1><button class="primary" id="connect"><span>＋</span>连接账户</button></div>
+<div class="platforms">
+<button class="provider" id="r" aria-pressed="true"><span class="name"><span class="logo">R</span><span><b>Rithmic</b><small>R | Protocol API</small></span></span><span class="tick"></span></button>
+<button class="provider" id="t" aria-pressed="false"><span class="name"><span class="logo cyan">T</span><span><b>Tradovate</b><small>Demo / Live</small></span></span><span class="tick"></span></button>
+</div>
+<div class="top"><div class="seg"><button id="example" aria-pressed="true">示例数据</button><button id="mine" aria-pressed="false">我的日志</button></div><span id="status" role="status" class="badge">示例 · 未连接交易账户</span></div>
+<div id="msg" role="alert" hidden></div>
+<section class="panel" id="empty" hidden><h2 id="emptyTitle"></h2><p id="emptyNote"></p><button class="primary" id="next">登录日志</button></section>
+<section class="grid panel" id="summary"><div class="chart"><div class="top"><p>累计净盈亏 · USD</p><span id="gains"></span></div><div class="amount" id="net"></div><div id="plot"><svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="累计净盈亏曲线">
+<defs><linearGradient x1="0" x2="0" y1="0" y2="1" id="shade"><stop stop-color="#7156ec" stop-opacity=".19"/><stop offset="1" stop-color="#7156ec" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 8h600M0 55h600M0 105h600M0 152h600" stroke="#e8e9f2" stroke-dasharray="5 5"/>
+<path id="area" fill="url(#shade)"/><path id="curve" fill="none" stroke="#6750e5" stroke-width="2.7" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path id="guide" stroke="#957ff7" stroke-dasharray="3 3"/></svg>
+<span id="tooltip" hidden></span></div><div class="top" id="axis"></div></div>
+<div class="metrics"><div class="top">平仓笔数<strong id="num"></strong></div><div class="top">胜率<strong id="win"></strong></div><div class="top">最大回撤<strong id="dd"></strong></div></div></section>
+<section class="panel" id="records"><div class="top"><h2>已平仓交易</h2><select id="symbol" aria-label="筛选合约"></select></div><div class="scroll"><table><thead><tr><th>平仓时间</th><th>品种</th><th>方向</th><th>手数</th><th>开仓价</th><th>平仓价</th><th>净盈亏</th></tr></thead><tbody id="body"></tbody></table></div></section>
+<p id="foot"></p>
+</main>
+<dialog id="modal"><div class="top"><h2 id="modalTitle"></h2><button id="close" aria-label="关闭">×</button></div><p id="note"></p><button id="action" class="primary"></button></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+// Set only after verifying the deployment. Never take the broker host from a URL parameter.
+const brokerOrigin='';
+const spec={ES:50,MES:5,NQ:20,MNQ:2,YM:5,MYM:.5,RTY:50,M2K:5,GC:100,MGC:10,SI:5000,CL:1000,MCL:100,NG:10000};
+const fixtures={
+ Rithmic:[36,14,-22,51,29,-31,-9,65,-16,19,27,-14,-23,36,41,-32,13,16,48,-18,39,14,-10,37],
+ Tradovate:[-24,15,36,-12,-25,50,16,-9,21,-32,42,18,-19,52,-8,13,-26,41,17,-6,37,-24,12,26]
+};
+let platform='Rithmic',sample=true,user=null,auth,db,unsub,historyRows=[],values=[],loading=false,problem='';
+function fixture(){
+ return fixtures[platform].map((p,i)=>{
+  const symbol=i%4===1?'MES':'MNQ',entry=(symbol==='MES'?6050:21300)+i*3.25,qty=i%3===0?2:1;
+  return {symbol,entry,qty,side:i%2?'SHORT':'LONG',exit:entry+(i%2?-1:1)*p*(symbol==='MES'?.25:1),fee:qty*1.64,exitDate:new Date(Date.UTC(2026,10,2+Math.floor(i/5)*7+i%5,14+i%3,35+i%22)).toISOString()};
+ })
+}
+const money=(n,signed=true)=>(n<-.004?'−':signed&&n>.004?'+':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const day=t=>new Date(t).toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'});
+function valid(t){
+ return t&&Object.hasOwn(spec,t.symbol)&&['LONG','SHORT'].includes(t.side)&&Number.isFinite(Date.parse(t.exitDate))&&[t.qty,t.entry,t.exit].every(x=>Number.isFinite(x)&&x>0)&&Number.isFinite(t.fee??0)
+}
+function draw(){
+ $('guide').removeAttribute('d');$('tooltip').hidden=true;
+ const lo=Math.min(...values),hi=Math.max(...values),w=values.length-1;
+ const pts=values.map((v,i)=>(i*600/w)+','+(151-141*(v-lo)/(hi-lo||1)));
+ const d='M'+pts.join(' L');$('curve').setAttribute('d',d);$('area').setAttribute('d',d+' L600,160 L0,160 Z');
+}
+$('plot').onpointermove=e=>{
+ const rect=$('plot').getBoundingClientRect(),n=values.length-1,i=Math.min(n,Math.max(0,Math.round((e.clientX-rect.left)*n/rect.width)));
+ if(!n)return;
+ $('guide').setAttribute('d','M'+600*i/n+' 0v160');const tip=$('tooltip');tip.hidden=false;tip.textContent=(i?'第 '+i+' 笔':'起点')+'  '+money(values[i]);tip.style.left=Math.max(0,Math.min(rect.width-tip.offsetWidth,rect.width*i/n-50))+'px';
+};
+$('plot').onpointerleave=()=>{$('tooltip').hidden=true;$('guide').removeAttribute('d')};
+function render(reset=true){
+ for(const [id,on] of [['r',platform==='Rithmic'],['t',platform==='Tradovate'],['example',sample],['mine',!sample]])$(id).setAttribute('aria-pressed',String(on));
+ $('status').className=sample?'badge':'badge live';
+ $('status').textContent=sample?'示例 · 未连接交易账户':user?'仅查看已有日志':'未登录日志';
+ $('login').textContent=user?'退出日志':'登录日志';
+ $('body').replaceChildren();$('axis').replaceChildren();
+ const all=sample?fixture():historyRows.filter(t=>t&&String(t.source||t.notes||'').match(/^(Rithmic|Tradovate)(?: |$)/)?.[1]===platform);
+ const ok=all.filter(valid).sort((a,b)=>Date.parse(a.exitDate)-Date.parse(b.exitDate));
+ if(reset)$('symbol').replaceChildren(new Option('全部品种',''),...[...new Set(ok.map(t=>t.symbol))].map(s=>new Option(s,s)));
+ const list=ok.filter(t=>!$('symbol').value||t.symbol===$('symbol').value);
+ $('records').hidden=$('summary').hidden=!list.length;$('empty').hidden=!!list.length;
+ $('foot').textContent=sample?'当前为 '+platform+' 虚拟交易，供测试页面使用。切换到「我的日志」查看已有记录。':'仅统计日志中已标记为 '+platform+' 的期货平仓记录。时间按本机时区显示。'+(ok.length<all.length?'已排除 '+(all.length-ok.length)+' 条字段不全或不支持的记录。':'');
+ if(!list.length){
+  $('emptyTitle').textContent=loading?'正在读取日志…':!user?'登录你的 TradeBook':problem?'无法读取日志':'暂无 '+platform+' 平仓记录';
+  $('emptyNote').textContent=loading?'':!user?'使用原来的 Google 账户查看已有日志。登录日志不会自动连接交易平台。':problem||'还没有对应平台的记录。已有手工记录会保留在原日志。';
+  $('next').hidden=loading||!!(user&&!problem&&!brokerOrigin);$('next').textContent=!user?'使用 Google 登录':problem?'重新读取':'连接 '+platform;
+  return;
+ }
+ let wins=0,peak=0,dd=0;values=[0];
+ for(const t of list){
+  const net=Math.round(100*((t.exit-t.entry)*t.qty*spec[t.symbol]*(t.side==='LONG'?1:-1)-(t.fee??0)))/100;
+  if(net>0)wins++;let total=values.at(-1)+net;values.push(total);peak=Math.max(peak,total);dd=Math.max(dd,peak-total);
+  const tr=$('body').insertRow(0);
+  for(const val of [day(t.exitDate)+' '+new Date(t.exitDate).toTimeString().slice(0,5),t.symbol,t.side==='LONG'?'多':'空',t.qty,t.entry,t.exit,money(net)])tr.insertCell().textContent=val;
+  tr.lastChild.className=net>0?'plus':net<0?'minus':'';
+ }
+ $('gains').textContent=platform+(sample?' · 示例':' · 日志');
+ $('net').textContent=money(values.at(-1));$('num').textContent=list.length;$('win').textContent=(wins/list.length*100).toFixed(1)+'%';$('dd').textContent=money(-dd);
+ for(const date of [...new Set([0,.25,.5,.75,1].map(x=>day(list[Math.round(x*(list.length-1))].exitDate)))]){const s=document.createElement('span');s.textContent=date;$('axis').append(s)}
+ draw()
+}
+function select(p){platform=p;render()}
+$('r').onclick=()=>select('Rithmic');$('t').onclick=()=>select('Tradovate');
+$('symbol').onchange=()=>render(false);$('example').onclick=()=>{sample=true;render()};$('mine').onclick=()=>{sample=false;render()};
+function connect(){
+ $('modalTitle').textContent='连接 '+platform;
+ $('note').textContent=brokerOrigin?(platform==='Rithmic'?'前往登录服务，选择 System 并登录 Rithmic。':'前往登录服务，选择 Demo 或 Live 后在 Tradovate 授权。'):'此测试站尚未配置'+platform+' 的服务器授权。暂时无法读取平台成交，页面不会收集交易密码。';
+ $('action').textContent=brokerOrigin?'继续登录':sample?'查看已有日志':'关闭';
+ $('action').onclick=()=>{if(brokerOrigin){location.assign(brokerOrigin+'/?platform='+platform);return}$('modal').close();sample=false;render()};
+ $('modal').showModal();
+}
+$('connect').onclick=connect;$('close').onclick=()=>$('modal').close();
+function error(s){$('msg').hidden=!s;$('msg').textContent=s}
+function read(){
+ if(unsub)unsub();historyRows=[];loading=!!user;problem='';render();
+ if(!user)return;
+ const uid=user.uid;
+ unsub=db.collection('users').doc(uid).collection('data').doc('trades').onSnapshot(s=>{
+  if(uid!==user?.uid)return;const a=s.data()?.trades;historyRows=Array.isArray(a)?a:[];loading=false;problem='';if(!sample)render();
+ },()=>{if(uid!==user?.uid)return;loading=false;historyRows=[];problem='请检查登录状态与日志访问权限。';if(!sample)render()})
+}
+async function login(){
+ if(!auth){error('Google 登录服务尚未加载，请检查网络后刷新页面。');return}
+ try{error('');if(user){await auth.signOut();return}sample=false;render();await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}
+ catch(e){error(e.code==='auth/popup-closed-by-user'?'已取消登录。':'登录未完成，请允许弹窗并检查网络。')}
+}
+$('login').onclick=login;$('next').onclick=()=>!user?login():problem?read():connect();
+render();
+</script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ if(!window.firebase||!firebase.auth||!firebase.firestore)return;
+ const config={
+    apiKey: "AIzaSyC_1hZJTUXpG_TarigKDCKyXkLIE3TCLNQ",
+    authDomain: "jp-journal-c7ab9.firebaseapp.com",
+    projectId: "jp-journal-c7ab9",
+    storageBucket: "jp-journal-c7ab9.firebasestorage.app",
+    messagingSenderId: "834821188740",
+    appId: "1:834821188740:web:1647f58f1ef51895d0e6d1"
+  };
+ firebase.initializeApp(config);auth=firebase.auth();db=firebase.firestore();
+ auth.onAuthStateChanged(u=>{user=u;if(u)sample=false;read()})
+});
+</script>
+</body></html>
