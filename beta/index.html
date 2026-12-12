@@ -42,14 +42,43 @@ th:first-child,td:first-child{text-align:left;padding-left:24px}td:last-child,th
 #foot{font-size:12px;margin:15px 3px}dialog{color:inherit;width:min(92vw,430px);border:0;border-radius:21px;padding:26px;box-shadow:0 18px 75px #21203630}dialog::backdrop{background:#19183259;backdrop-filter:blur(4px)}dialog p{margin:16px 0;font-size:14px;line-height:1.8}dialog h2{font-size:20px}dialog .primary{width:100%}#close{font-size:20px;padding:1px 9px}
 #msg{color:#b63841;margin-top:12px}select{font-size:12px;padding:7px 10px}#tooltip{background:#22233b;color:white;font-size:12px;padding:5px 9px;border-radius:7px;position:absolute;pointer-events:none;top:0;white-space:nowrap}
 @media(max-width:720px){nav>div,main{padding-left:15px;padding-right:15px}nav>div{height:60px}.brand{font-size:18px;gap:6px}.brand svg{width:28px}nav .buttons{gap:10px}nav a{display:none}nav button{padding:7px 11px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main{padding-top:22px}h1{font-size:23px}.platforms{gap:9px;margin:16px 0 20px}.provider{padding:14px 12px;gap:4px;align-items:start}.name{display:block}.name b{font-size:16px;margin:9px 0 3px}.name small{font-size:11px}.logo{width:32px;height:32px;border-radius:9px;font-size:19px}.tick{height:14px;width:14px}.grid{display:block}.metrics{display:grid;grid-template-columns:repeat(3,1fr);padding:0 0 14px;border:0}.metrics .top{display:grid;justify-content:center;text-align:center;gap:4px;padding:4px 0;border:0;border-right:1px solid #eeeef4;font-size:12px}.metrics strong{font-size:16px}.chart{padding:18px}.amount{font-size:28px}#plot{height:130px}.seg button{padding:6px 10px}.primary{padding:9px 13px}.badge{font-size:11px}#records .top{padding:16px}th,td{padding:11px 12px}th:first-child,td:first-child{padding-left:16px}table td:nth-child(4),table td:nth-child(5),table td:nth-child(6),table th:nth-child(4),table th:nth-child(5),table th:nth-child(6){display:none}td:last-child,th:last-child{padding-right:16px}.tag{font-size:9px}#gains{font-size:11px}}
+#linker{padding:20px;margin-bottom:20px;overflow-wrap:anywhere}
+#linker p{line-height:1.7;font-size:13px;margin:13px 0;color:#535a73}
+#linker .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+#linker label{font-size:13px}#linker summary,#advanced,#linker #notice{color:#5641c3;cursor:pointer}
+#official{display:inline-block;font-weight:600;border-radius:11px;padding:10px 17px}
+#linker textarea{border:1px solid #d7d9ea;width:100%;height:86px;border-radius:12px;padding:12px;display:block;margin:12px 0}
+#review{padding:15px;background:#f5f4ff;border-radius:13px;margin:10px 0}#flat{accent-color:#6249df}
+#linker [hidden],#linker[hidden]{display:none!important}
 </style></head><body>
 <nav><div><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#634bea"/><path d="M8 12h20M17 13v14" fill="none" stroke="white" stroke-width="4.5"/><path d="M22 24l6-6" stroke="#96f2cf" stroke-width="4.5"/></svg>TradeBook <span class="tag">BETA</span></div><div class="buttons"><a href="../">返回交易日志 ↗</a><button id="login">登录日志</button></div></div></nav>
 <main>
 <div class="top"><h1>交易账户</h1><button class="primary" id="connect"><span>＋</span>连接账户</button></div>
 <div class="platforms">
-<button class="provider" id="r" aria-pressed="true"><span class="name"><span class="logo">R</span><span><b>Rithmic</b><small>R | Protocol API</small></span></span><span class="tick"></span></button>
+<button class="provider" id="r" aria-pressed="true"><span class="name"><span class="logo">R</span><span><b>Rithmic</b><small>R | Trader Pro</small></span></span><span class="tick"></span></button>
 <button class="provider" id="t" aria-pressed="false"><span class="name"><span class="logo cyan">T</span><span><b>Tradovate</b><small>Demo / Live</small></span></span><span class="tick"></span></button>
 </div>
+<section id="linker" class="panel" hidden>
+ <div class="top"><h2 id="heading"></h2><button id="hideLink" aria-label="关闭并停止读取">×</button></div>
+ <div id="offline">
+ <p>① 在官方网页完成登录和验证。TradeBook 不接收你的交易密码。</p>
+ <a id="official" target="_blank" rel="noopener noreferrer" class="primary">打开官方登录 ↗</a>
+ <p id="instructions"></p>
+ <div class="actions"><button id="watch">选择报表专用文件夹</button><button id="pick">选择 CSV</button><input type="file" id="files" accept=".csv,.tsv" multiple hidden></div>
+ <p id="folderInfo">选择只存放同一平台、同一账户报表的空文件夹，导出 CSV 到这里。页面打开时每 15 秒检查一次。不会读取子文件夹。</p>
+ <details><summary>也可粘贴带表头的成交表格</summary><textarea id="paste" placeholder="仅粘贴成交表，请勿粘贴密码或令牌"></textarea><button id="parse">读取表格</button></details>
+ <div class="actions"><label>报表时间 <select id="zone"><option value="">本机时区</option><option>+08:00</option><option>+00:00</option><option>-05:00</option><option>-06:00</option><option>-04:00</option></select></label><label id="environment">环境 <select id="env"><option>demo</option><option>live</option></select></label></div>
+ <p>官方登录不会自动传回成交。有平台应用授权可用 <a id="advanced" target="_blank" rel="noopener noreferrer">授权连接 ↗</a>，读取后选择「同步到日志」。</p>
+ </div>
+ <div id="review" hidden>
+ <b id="detail"></b>
+ <p id="latest"></p>
+ <label><input type="checkbox" id="flat"> 确认首笔前为空仓、记录完整，且未从其他来源重复导入</label>
+ <p>逐合约先进先出。订单报表按成交均价配对，缺少佣金按 0 计算。只写入已配对部分。</p>
+ <button class="primary" id="save">写入我的日志</button>
+ </div>
+ <p id="notice" role="status"></p><button id="end" hidden>停止自动读取</button>
+</section>
 <div class="top"><div class="seg"><button id="example" aria-pressed="true">示例数据</button><button id="mine" aria-pressed="false">我的日志</button></div><span id="status" role="status" class="badge">示例 · 未连接交易账户</span></div>
 <div id="msg" role="alert" hidden></div>
 <section class="panel" id="empty" hidden><h2 id="emptyTitle"></h2><p id="emptyNote"></p><button class="primary" id="next">登录日志</button></section>
@@ -72,7 +101,7 @@ const fixtures={
  Rithmic:[36,14,-22,51,29,-31,-9,65,-16,19,27,-14,-23,36,41,-32,13,16,48,-18,39,14,-10,37],
  Tradovate:[-24,15,36,-12,-25,50,16,-9,21,-32,42,18,-19,52,-8,13,-26,41,17,-6,37,-24,12,26]
 };
-let platform='Rithmic',sample=true,user=null,auth,db,unsub,historyRows=[],values=[],loading=false,problem='';
+let platform='Rithmic',sample=false,user=null,auth,db,unsub,historyRows=[],values=[],loading=false,problem='';
 function fixture(){
  return fixtures[platform].map((p,i)=>{
   const symbol=i%4===1?'MES':'MNQ',entry=(symbol==='MES'?6050:21300)+i*3.25,qty=i%3===0?2:1;
@@ -99,7 +128,7 @@ $('plot').onpointerleave=()=>{$('tooltip').hidden=true;$('guide').removeAttribut
 function render(reset=true){
  for(const [id,on] of [['r',platform==='Rithmic'],['t',platform==='Tradovate'],['example',sample],['mine',!sample]])$(id).setAttribute('aria-pressed',String(on));
  $('status').className=sample?'badge':'badge live';
- $('status').textContent=sample?'示例 · 未连接交易账户':user?'仅查看已有日志':'未登录日志';
+ $('status').textContent=sample?'示例 · 未连接交易账户':user?'我的交易日志':'未登录日志';
  $('login').textContent=user?'退出日志':'登录日志';
  $('body').replaceChildren();$('axis').replaceChildren();
  const all=sample?fixture():historyRows.filter(t=>t&&String(t.source||t.notes||'').match(/^(Rithmic|Tradovate)(?: |$)/)?.[1]===platform);
@@ -110,7 +139,7 @@ function render(reset=true){
  $('foot').textContent=sample?'当前为 '+platform+' 虚拟交易，供测试页面使用。切换到「我的日志」查看已有记录。':'仅统计日志中已标记为 '+platform+' 的期货平仓记录。时间按本机时区显示。'+(ok.length<all.length?'已排除 '+(all.length-ok.length)+' 条字段不全或不支持的记录。':'');
  if(!list.length){
   $('emptyTitle').textContent=loading?'正在读取日志…':!user?'登录你的 TradeBook':problem?'无法读取日志':'暂无 '+platform+' 平仓记录';
-  $('emptyNote').textContent=loading?'':!user?'使用原来的 Google 账户查看已有日志。登录日志不会自动连接交易平台。':problem||'在连接页登录后可直接查看最近 24 小时成交。测试期间不会自动写入原日志。';
+  $('emptyNote').textContent=loading?'':!user?'使用原来的 Google 账户查看已有日志。登录日志不会自动连接交易平台。':problem||'选择平台并点击连接账户，即可开始导入。';
   $('next').hidden=loading;$('next').textContent=!user?'使用 Google 登录':problem?'重新读取':'连接 '+platform;
   return;
  }
@@ -127,13 +156,231 @@ function render(reset=true){
  for(const date of [...new Set([0,.25,.5,.75,1].map(x=>day(list[Math.round(x*(list.length-1))].exitDate)))]){const s=document.createElement('span');s.textContent=date;$('axis').append(s)}
  draw()
 }
-function select(p){platform=p;render()}
+function select(p){closeLink();platform=p;render()}
 $('r').onclick=()=>select('Rithmic');$('t').onclick=()=>select('Tradovate');
 $('symbol').onchange=()=>render(false);$('example').onclick=()=>{sample=true;render()};$('mine').onclick=()=>{sample=false;render()};
-function connect(){
- location.assign(brokerOrigin+'/connect/?broker='+encodeURIComponent(platform)+'&v=afdc991');
+const ui=id=>document.getElementById(id);
+let epoch=0, timer, batch, follow, receiver=false, previous='',working=false, sequence=0;
+const tell=s=>ui('notice').textContent=s;
+function stopReading(){
+ epoch++;sequence++;clearInterval(timer);timer=null;follow=null;receiver=false;batch=null;previous='';working=false;
+ ui('review').hidden=ui('end').hidden=true;ui('flat').checked=false;ui('save').disabled=false;
+ ui('files').value=ui('paste').value='';tell('');
+ for(const k of ['zone','env','pick','parse','watch'])ui(k).disabled=false;
 }
-$('connect').onclick=connect;
+function closeLink(){stopReading();ui('linker').hidden=true}
+function connect(live=false){
+ stopReading();sample=false;render();ui('linker').hidden=false;
+ const r=platform==='Rithmic';
+ ui('heading').textContent=platform+(live?' · 授权成交':' · 网页登录与报表');
+ ui('offline').hidden=live;
+ ui('official').href=r?'https://rtraderpro.rithmic.com/rtraderpro-web/':'https://trader.tradovate.com/';
+ ui('instructions').textContent='② '+(r?'从 Orders History 选择 Completed Orders，保留账号、订单号、买卖、合约、成交量、成交均价、更新时间。':'从 Account Reports 选择 Orders，保留账户、订单号、合约、买卖、已成交量、均价和成交时间。')+'若网页无导出，可复制带表头的记录。';
+ ui('environment').hidden=r;
+ ui('advanced').href=brokerOrigin+'/connect/?broker='+platform+'&v=journal3';
+ ui('folderInfo').hidden=ui('watch').hidden=!window.showDirectoryPicker;
+ ui('linker').scrollIntoView({block:'nearest'});
+}
+ui('hideLink').onclick=closeLink;
+ui('end').onclick=()=>{stopReading();ui('offline').hidden=false;tell('已停止，已保存的交易不受影响。')};
+ui('flat').onchange=()=>{if(!ui('flat').checked){follow=null;tell('已暂停自动写入。')}};
+function check(v,msg){if(!v)throw Error(msg)}
+function table(txt){
+ const first=txt.trim().split(/\r?\n/)[0],sep=first.includes('\t')?'\t':first.includes(';')?';':',';
+ let quoted=false,rows=[],row=[],cell='';
+ for(let i=0;i<=txt.length;i++){
+  const c=txt[i]??'\n';
+  if(c==='"'){if(quoted&&txt[i+1]==='"'){cell+='"';i++}else quoted=!quoted}
+  else if(!quoted&&(c===sep||c==='\n')){
+   row.push(cell.trim());cell='';
+   if(c==='\n'){if(row.some(Boolean))rows.push(row);row=[]}
+  }else cell+=c;
+ }
+ check(!quoted&&rows.length>1,'请提供带表头的 CSV 或表格。');
+ return rows
+}
+function stamp(s){
+ const match=s.match(/^(?:(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})|(\d{1,2})\/(\d{1,2})\/(\d{2,4}))[ T]+(\d{1,2}):(\d\d)(?::(\d\d)(?:\.(\d+))?)?\s*(AM|PM)?\s*(Z|[+-]\d\d:\d\d)?$/i);
+ check(match,'无法识别成交日期，请使用年-月-日或月/日/年，并保留时间。');
+ const [,yr,mo,dy,m,d,y,h,minute,sec,ms,amp,z]=match;
+ const year=+(yr||y)+(y?.length===2?2000:0),month=+(mo||m),day=+(dy||d),pad=n=>String(n).padStart(2,'0');
+ check(month>=1&&month<=12&&day>=1&&day<=new Date(Date.UTC(year,month,0)).getUTCDate()&&+h<24&&(!amp||(+h>0&&+h<=12)),'报表日期无效');
+ const hour=amp?+h%12+(/pm/i.test(amp)?12:0):+h;
+ const date=year+'-'+pad(month)+'-'+pad(day)+'T'+pad(hour)+':'+minute+':'+(sec||'00')+'.'+(ms||'').padEnd(3,'0').slice(0,3)+(z||ui('zone').value);
+ check(Number.isFinite(Date.parse(date)),'请核对成交时间');return new Date(date).toISOString()
+}
+function parseReport(text){
+ const data=table(text),keys=data.shift().map(k=>k.toLowerCase().replace(/[^a-z0-9]/g,''));
+ function col(names,optional=false){
+  for(const name of names.split(' ')){const i=keys.indexOf(name);if(i>=0)return i}
+  check(optional,'报表缺少列 · '+names.split(' ')[0]);return -1
+ }
+ const a=col('account accountid accountname accountnumber'),c=col('symbol contract contractname instrument'),b=col('buysell action bs side direction');
+ const q=col('qtyfilled filledqty filledquantity fillqty filled fillquantity fillsize'),p=col('avgprice avgfillprice avgfillpriceusd averagefillprice fillprice averageprice');
+ const t=col('filltime filledtime updatetime lastfilltime timestamp transacttime executiontime dateandtime datetime');
+ const id=col('fillid executionid ordernumber orderid order ordid'),fee=col('commission commissions fees',true);
+ const res=[];
+ for(const row of data){
+  check(row.length===keys.length,'报表列数不一致，请检查分隔符。');
+  const qty=Number(row[q]);if(qty===0)continue;
+  const side=/^(b|buy)$/i.test(row[b])?'Buy':/^(s|sell)$/i.test(row[b])?'Sell':'';
+  res.push({account:row[a],id:row[id],contract:row[c].toUpperCase(),qty,side,price:Number(row[p].replace(/,(?=\d{3}(?:\.|$))/g,'')),time:stamp(/^\d{1,2}:/.test(row[t])&&keys.includes('date')?row[keys.indexOf('date')]+' '+row[t]:row[t]),fee:Math.abs(Number(row[fee]?.replace('$','')||0))})
+ }
+ return res
+}
+async function hash(s){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+ return [...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('')
+}
+async function pair(src,fills){
+ check(fills.length>0&&fills.length<=20000,'没有已成交记录，或超过 2 万行。');
+ const seen=new Map(),account=fills[0].account;
+ for(const f of fills){
+  check(f.account===account&&account&&account.length<128,'请选择同一账户的报表。');
+  check(f.id&&['Buy','Sell'].includes(f.side)&&Number.isSafeInteger(f.qty)&&f.qty>0&&Number.isFinite(f.price)&&f.price>0&&Number.isFinite(f.fee)&&f.fee>=0&&Number.isFinite(Date.parse(f.time)),'请核对订单号、价格、数量、买卖和佣金。');
+  const old=seen.get(f.id);check(!old||JSON.stringify(old)===JSON.stringify(f),'同一编号的成交发生变化，暂停导入。');
+  seen.set(f.id,f)
+ }
+ const lots=new Map(),trades=[],ordered=[...seen.values()].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+ let pnl=0;
+ for(const f of ordered){
+  const contract=f.contract,symbol=contract.match(/^([A-Z0-9]+)[FGHJKMNQUVXZ]\d{1,4}$/)?.[1];
+  check(Object.hasOwn(spec,symbol),'暂不支持该合约，请保留月份代码 · '+contract.slice(0,30));
+  const book=lots.get(contract)||[];lots.set(contract,book);
+  let left=f.qty;
+  while(left&&book.length&&book[0].fill.side!==f.side){
+   const lot=book[0],o=lot.fill,qty=Math.min(left,lot.left),long=o.side==='Buy';
+   const fee=+(qty*(o.fee/o.qty+f.fee/f.qty)).toFixed(8);
+   const token=JSON.stringify([src,account,contract,o.id,f.id]);
+   const id='web-'+await hash(token);
+   trades.push({id,source:src,contract,symbol,asset:'futures',side:long?'LONG':'SHORT',entry:o.price,exit:f.price,entryDate:o.time,exitDate:f.time,qty,fee,stop:null,tp:null,strategy:'',mood:3,notes:src+' · '+contract,images:[],updatedAt:new Date().toISOString()});
+   pnl+=(f.price-o.price)*qty*spec[symbol]*(long?1:-1)-fee;
+   left-=qty;lot.left-=qty;if(!lot.left)book.shift()
+  }
+  if(left)book.push({fill:f,left})
+ }
+ const pending=[...lots.values()].flat().reduce((n,l)=>n+l.left,0);
+ return {src,account,trades,pnl,pending,count:seen.size,ordered}
+}
+function merge(old,list){
+ check(Array.isArray(old),'原日志格式异常，未写入。');
+ const fingerprint=t=>JSON.stringify([t.symbol,t.side,t.entryDate,t.exitDate,t.entry,t.exit,t.qty]);
+ const possible=new Set(old.filter(t=>t&&!String(t.id).startsWith('web-')).map(fingerprint));
+ const ids=new Map(old.filter(Boolean).map(t=>[t.id,t])),fresh=[];
+ for(const t of list){
+  const prev=ids.get(t.id);
+  if(prev)check(['qty','side','symbol','entry','exit','entryDate','exitDate','fee'].every(k=>prev[k]===t[k]),'同一成交与已有记录冲突，请核对。');
+  else {check(!possible.has(fingerprint(t)),'与既有日志中的交易相同，已暂停以免重复入账。');fresh.push(t)}
+ }
+ return fresh
+}
+async function saveBatch(){
+ if(!user){await login();tell(user?'日志已登录。请核对后点击保存。':'未登录日志，请检查 Google 登录和弹窗权限。');return}
+ const b=batch,uid=user.uid,gen=epoch;
+ if(!b||working)return;
+ if(!ui('flat').checked){tell('请先核对账户和期初持仓，再勾选确认。');return}
+ working=true;ui('save').disabled=true;
+ try{
+  const ref=db.collection('users').doc(uid).collection('data').doc('trades');
+  const count=await db.runTransaction(async tx=>{
+   const s=(await tx.get(ref)).data()||{};
+   check(!('trades' in s)||Array.isArray(s.trades),'日志格式异常，未覆盖。');
+   check(gen===epoch&&user?.uid===uid&&auth.currentUser?.uid===uid&&batch===b&&ui('flat').checked,'登录或数据已变化，已停止。');
+   const old=s.trades??[],extra=merge(old,b.trades);
+   if(extra.length)tx.set(ref,{trades:old.concat(extra),updatedAt:Math.max(Date.now(),Number(s.updatedAt||0)+1)},{merge:true});
+   return extra.length
+  });
+  if(gen!==epoch)return;
+  follow=timer||receiver?uid:null;
+  sample=false;render();tell('已写入 '+count+' 笔，跳过重复 '+(b.trades.length-count)+' 笔。'+(follow?'自动写入中，请保持页面打开。':''));
+ }catch(e){if(gen===epoch){follow=null;tell('保存暂停 · '+(e.code?'请核对登录、网络和日志容量。':e.message))}}
+ finally{if(gen===epoch){working=false;ui('save').disabled=false}}
+}
+ui('save').onclick=saveBatch;
+function updateSave(){ui('save').textContent=!user?'登录 TradeBook 日志':timer||receiver?'保存并开启自动写入':'写入我的日志'}
+async function preview(src,rows,gen){
+ if(gen!==epoch||working)return;
+ const seq=++sequence,old=batch;
+ const b=await pair(src,rows);
+ if(gen!==epoch||seq!==sequence)return;
+ if(old&&(timer||receiver)){
+  check(old.src===src&&old.account===b.account&&old.ordered.every((f,i)=>JSON.stringify(f)===JSON.stringify(b.ordered[i])),'账户、既有成交或时间范围发生变化，请停止读取并重新核对。')
+  if(old.count===b.count)return;
+ }
+ batch=b;ui('review').hidden=false;
+ ui('detail').textContent=src+' · 账户尾号 '+b.account.slice(-4)+' · '+b.count+' 条成交 · '+b.trades.length+' 笔配对 · '+money(b.pnl)+' · 未平 '+b.pending+' 手';
+ const last=b.trades.at(-1);
+ ui('latest').textContent=last?'最近一笔 · '+last.contract+' '+(last.side==='LONG'?'多':'空')+' '+last.qty+' 手 · '+last.entry+' → '+last.exit:'暂无完整平仓。';
+ updateSave();tell('预览为整批结果，保存时跳过相同编号。');
+ if(follow&&follow===user?.uid)await saveBatch()
+}
+function fail(e,gen){if(gen===epoch){stopReading();ui('offline').hidden=false;tell('读取暂停 · '+e.message)}}
+const reportSource=()=>platform==='Rithmic'?platform:platform+' '+ui('env').value;
+for(const k of ['env','zone'])ui(k).onchange=()=>{ui('review').hidden=true;batch=null;sequence++;tell('设置已更新，请重新读取。')};
+ui('pick').onclick=()=>ui('files').click();
+async function readFiles(files,gen){
+ check(files.length<=100&&files.reduce((n,x)=>n+x.size,0)<=8000000,'请分批选择，最多 100 个报表、合计 8 MB。');
+ if(!files.length){check(!batch,'原报表已移走。');tell('正在等待 CSV，请将报表保存到选定文件夹。');return}
+ const key=JSON.stringify(files.map(f=>[f.name,f.lastModified,f.size]));
+ if(key===previous)return;
+ const rows=[];for(const file of files){const part=parseReport(await file.text());check(rows.length+part.length<=20000,'单次最多 2 万行');rows.push(...part)}
+ await preview(reportSource(),rows,gen);if(gen===epoch)previous=key
+}
+ui('files').onchange=async()=>{
+ const files=[...ui('files').files];if(!files.length)return;
+ stopReading();const gen=epoch;
+ try{await readFiles(files,gen)}catch(e){fail(e,gen)}
+};
+ui('parse').onclick=async()=>{
+ const txt=ui('paste').value;stopReading();const gen=epoch;
+ try{await preview(reportSource(),parseReport(txt),gen)}catch(e){fail(e,gen)}
+};
+ui('watch').onclick=async()=>{
+ stopReading();const gen=epoch;
+ try{
+  const dir=await window.showDirectoryPicker({mode:'read'});
+  if(gen!==epoch)return;
+  for(const k of ['zone','env','pick','parse','watch'])ui(k).disabled=true;
+  ui('end').hidden=false;
+  let busy=false;
+  async function scan(){
+   if(gen!==epoch||working||busy)return;
+   busy=true;
+   try{
+    const files=[];
+    for await(const f of dir.values())if(f.kind==='file'&&/\.(csv|tsv)$/i.test(f.name))files.push(await f.getFile());
+    files.sort((a,b)=>a.name.localeCompare(b.name));
+    if(gen===epoch)await readFiles(files,gen)
+   }catch(e){fail(e,gen)}finally{busy=false}
+  }
+  timer=setInterval(scan,15000);await scan()
+ }catch(e){if(e.name!=='AbortError')fail(e,gen)}
+};
+if(location.hash==='#receive'&&window.opener){
+ const parentTab=window.opener;
+ connect(true);receiver=true;ui('end').hidden=false;
+ tell('正在等待连接页发送成交，请保持两个页面打开。');
+ let started=false,heard=Date.now();
+ window.addEventListener('message',async e=>{
+  if(!receiver||e.origin!==brokerOrigin||e.source!==parentTab||e.data?.type!=='tradebook-fills')return;
+  const gen=epoch;
+  try{
+   heard=Date.now();const {source,account,rows}=e.data;
+   check(['Rithmic','Tradovate demo','Tradovate live'].includes(source)&&typeof account==='string'&&Array.isArray(rows),'来源异常，已停止。');
+   if(!started){
+    started=true;platform=source.split(' ')[0];render();
+    ui('heading').textContent=source+' · 授权成交';
+   }
+   if(!rows.length&&!batch){tell('等待首笔成交，请保持两个页面打开。');return}
+   await preview(source,rows.map(f=>({id:f.id,contract:f.contract,account,qty:f.qty,price:f.price,side:f.side,time:f.time,fee:0})),gen)
+  }catch(err){fail(err,gen)}
+ });
+ parentTab.postMessage({type:'tradebook-ready'},brokerOrigin);
+ timer=setInterval(()=>{if(parentTab.closed||Date.now()-heard>155000)fail(Error('连接页已关闭或长时间无响应，请重新同步。'),epoch)},3000);
+}else if(['#Rithmic','#Tradovate'].includes(location.hash)){
+ platform=location.hash.slice(1);connect()
+}
+$('connect').onclick=()=>connect();
 function error(s){$('msg').hidden=!s;$('msg').textContent=s}
 function read(){
  if(unsub)unsub();historyRows=[];loading=!!user;problem='';render();
@@ -166,7 +413,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     appId: "1:834821188740:web:1647f58f1ef51895d0e6d1"
   };
  firebase.initializeApp(config);auth=firebase.auth();db=firebase.firestore();
- auth.onAuthStateChanged(u=>{user=u;if(u)sample=false;read()})
+ auth.onAuthStateChanged(u=>{if(user&&user.uid!==u?.uid)closeLink();user=u;if(u)sample=false;updateSave();read()})
 });
 </script>
 </body></html>
