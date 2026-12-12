@@ -7203,7 +7203,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <form method="dialog"><button style="float:right" aria-label="关闭">✕</button></form>
   <h3>成交自动同步</h3>
   <p>Rithmic / Tradovate · 本机连接</p>
-  <p style="font-size:13px;margin:12px 0">在同一台电脑启动<a href="https://github.com/0923cjp-cmyk/tradebook/tree/main/sync" target="_blank" rel="noopener">同步程序</a>，仅输入程序显示的配对码。配对后每分钟检查一次，已平仓记录写入当前登录账户。请保持网页和程序开启。</p>
+  <p style="font-size:13px;margin:12px 0"><a href="https://github.com/0923cjp-cmyk/tradebook/archive/refs/heads/main.zip" style="color:#9075ee">下载 Windows 同步程序</a> · <a href="https://github.com/0923cjp-cmyk/tradebook/tree/main/sync" style="color:#9075ee" target="_blank" rel="noopener">安装说明</a><br>电脑安装 Python 3.12 后解压，打开 sync 文件夹，双击 start.cmd。选择 Rithmic 或 Tradovate 并连接账户。此处只填配对码。<br>每分钟检查已平仓成交，请保持电脑、程序和网页运行。</p>
   <input id="sync-key" type="password" autocomplete="off" placeholder="32 位临时配对码" style="padding:10px;width:100%;border-radius:8px">
   <p id="sync-info" role="status" style="font-size:13px;margin:12px 0">未连接 · 请先导出 JSON 备份</p>
   <button id="sync-start" style="padding:9px 15px;border-radius:8px;background:#6452db;color:white">开始同步</button>
