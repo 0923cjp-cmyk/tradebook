@@ -37,7 +37,7 @@ async function fills(env,token,account){
  for(let i=0;i<ids.length;i+=50){
   const batch=ids.slice(i,i+50);
   if(!batch.every(Number.isSafeInteger))throw Error('format');
-  const contracts=await remote(env,'contract/items?ids='+batch.join(','),token);
+  const contracts=batch.length===1?[await remote(env,'contract/item?id='+batch[0],token)]:await remote(env,'contract/items?ids='+batch.join(','),token);
   for(const c of contracts)symbols.set(c.id,c.name);
  }
  return send({rows:list.map(f=>({id:String(f.id),contract:symbols.get(f.contractId),time:f.timestamp,qty:f.qty,price:f.price,side:f.action}))});
@@ -47,12 +47,19 @@ export async function onRequest({request:req,env}){
  if(url.origin!==site)return send({error:'请使用正式测试地址。'},403);
  const client=env.TV_CLIENT_ID,secret=env.TV_CLIENT_SECRET;
  const ready=!!(client&&secret);
- if(req.method==='GET'&&!url.search)return send({version:1,oauth:ready,callback,app:env.RITHMIC_APP_NAME||'',appVersion:env.RITHMIC_APP_VERSION||''});
+ if(req.method==='GET'&&!url.search)return send({version:2,oauth:ready,callback,app:env.RITHMIC_APP_NAME||'',appVersion:env.RITHMIC_APP_VERSION||''});
  if(req.method==='GET'){
   const redirect=flag=>{const r=new Response(null,{status:303,headers:{...headers,Location:site+'/connect/?broker=Tradovate&result='+flag}});r.headers.append('Set-Cookie',cookie('tbstate','',0));return r};
   try{
-   const [mode,state]=read(req,'tbstate').split('.');
-   if(!ready||!state||state!==url.searchParams.get('state')||!['live','demo'].includes(mode)||!url.searchParams.get('code'))return redirect('state');
+   const [mode,state,id]=JSON.parse(read(req,'tbstate')||'[]');
+   if(!state||state!==url.searchParams.get('state')||!['live','demo'].includes(mode)||!url.searchParams.get('code'))return redirect('state');
+   if(!ready){
+    if(!id)return redirect('failed');
+    const res=redirect('finish');
+    res.headers.append('Set-Cookie',cookie('tbcode',JSON.stringify([mode,id,url.searchParams.get('code')]),120));
+    return res;
+   }
+   if(id!==client)return redirect('failed');
    const body=new URLSearchParams({grant_type:'authorization_code',client_id:client,client_secret:secret,redirect_uri:callback,code:url.searchParams.get('code')});
    const res=await fetch('https://live.tradovateapi.com/auth/oauthtoken',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(15000)});
    const data=await res.json();
@@ -63,14 +70,30 @@ export async function onRequest({request:req,env}){
  if(req.method!=='POST'||req.headers.get('Origin')!==site||req.headers.get('Content-Type')!=='application/json'||Number(req.headers.get('Content-Length'))>16384)return send({error:'来源校验未通过。'},403);
  try{
   const b=await req.json();
-  if(b.action==='exit')return session(send({ok:true}),'','');
+  if(b.action==='exit'){
+   const r=session(send({ok:true}),'','');
+   for(const key of ['tbstate','tbcode'])r.headers.append('Set-Cookie',cookie(key,'',0));
+   return r;
+  }
   if(b.action==='begin'){
-   if(!ready)return send({error:'尚未配置 Tradovate OAuth 应用。'},409);
+   const id=ready?client:b.id;
+   if(typeof id!=='string'||!/^[-a-zA-Z0-9._:]{1,180}$/.test(id))return send({error:'请填写获批应用的 Client ID。'},400);
    if(!['demo','live'].includes(b.env))return send({error:'交易环境无效。'},400);
-   const state=random(),q=new URLSearchParams({client_id:client,response_type:'code',redirect_uri:callback,state});
+   const state=random(),q=new URLSearchParams({client_id:id,response_type:'code',redirect_uri:callback,state});
    const res=send({url:'https://trader.tradovate.com/oauth?'+q});
-   res.headers.append('Set-Cookie',cookie('tbstate',b.env+'.'+state,480));
+   res.headers.append('Set-Cookie',cookie('tbstate',JSON.stringify([b.env,state,id]),480));
    return session(res,'','');
+  }
+  if(b.action==='finish'&&!ready){
+   const [mode,id,code]=JSON.parse(read(req,'tbcode')||'[]');
+   if(!['demo','live'].includes(mode)||!id||!code||!b.secret)return send({error:'授权码已失效，请重新登录。'},400);
+   const body=new URLSearchParams({grant_type:'authorization_code',client_id:id,client_secret:b.secret,redirect_uri:callback,code});
+   const res=await fetch('https://live.tradovateapi.com/auth/oauthtoken',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(15000)});
+   const data=await res.json();
+   if(!res.ok||!data.access_token)return send({error:'换取令牌失败，请核对应用授权与回调地址并重新登录。'},400);
+   const result=session(send({accounts:await accounts(mode,data.access_token),env:mode}),data.access_token,mode);
+   result.headers.append('Set-Cookie',cookie('tbcode','',0));
+   return result;
   }
   if(b.action==='token'){
    if(!['demo','live'].includes(b.env)||typeof b.token!=='string'||!/^[-A-Za-z0-9._~+/=]{12,3500}$/.test(b.token))return send({error:'请使用有效的只读 Access Token。'},400);
