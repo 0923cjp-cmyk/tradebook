@@ -28,8 +28,10 @@ with sync_playwright() as p:
     page.route('https://**',route)
     page.goto(b.ORIGIN+'/tradebook/')
     page.evaluate("window._initApp({uid:'a'})")
+    page.evaluate("document.getElementById('login-screen').style.display='none'")
     def sync():
-        page.evaluate("document.querySelector('#btn-sync').click()")
+        page.click("#settings-gear-btn")
+        page.click("#btn-sync")
         b.state=time.monotonic(),json.dumps(data).encode()
         page.fill('#sync-key',b.KEY)
         page.click('#sync-start')
