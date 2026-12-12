@@ -2,6 +2,9 @@
 import asyncio
 import os
 import time
+import tempfile
+from pathlib import Path
+from datetime import datetime, timezone, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from playwright.async_api import async_playwright
@@ -28,6 +31,25 @@ class Broker:
 
     async def disconnect(self):
         pass
+
+
+def mock_tv(env,path,token=None,payload=None):
+    assert env in ("demo","live")
+    if path=="auth/accesstokenrequest":
+        assert payload["cid"]==55 and payload["password"]=="synthetic"
+        return {"accessToken":"issued"}
+    assert token in ("issued","synthetic-token")
+    if path=="account/list":
+        return [{"id":1,"name":"First"},{"id":2,"name":"Second"}]
+    if path=="order/list":
+        return [{"id":30,"accountId":1},{"id":40,"accountId":2}]
+    if path=="contract/item?id=50":
+        return {"name":"MNQZ6"}
+    assert path=="fill/list"
+    now=datetime.now(timezone.utc)
+    return [dict(id=i+1,orderId=order,contractId=50,action=side,price=20000+i,qty=1,
+                 timestamp=(now-timedelta(seconds=5-i)).isoformat())
+            for i,(order,side) in enumerate([(30,"Buy"),(40,"Buy"),(40,"Sell")])]
 
 
 async def test():
@@ -60,12 +82,32 @@ async def test():
             await page.click("#stop")
             await page.wait_for_selector("#login")
             assert not bridge.state and bridge.KEY!=old
+            await page.select_option("#platform","tradovate")
+            for env,method in [("demo","token"),("live","api")]:
+                await page.select_option("#env",env)
+                await page.select_option("#method",method)
+                if method=="token":
+                    await page.fill("#access","synthetic-token")
+                else:
+                    for k in ["name","apiPass","appId","sec","cid"]:
+                        await page.fill("#"+k,"55" if k=="cid" else "synthetic")
+                await page.click("#connect")
+                await page.select_option("#account","2")
+                await page.fill("#start",await page.evaluate("localTime(new Date(Date.now()-600000))"))
+                await page.check("#flat")
+                await page.click("#read")
+                await page.wait_for_selector("#key")
+                assert "已配对 1 条 · 未平 0 手" in await page.inner_text("#count")
+                assert bridge.json.loads(bridge.state[1])["source"]=="Tradovate "+env
+                await page.click("#stop")
+                await page.wait_for_selector("#login")
+                assert not bridge.state
             await browser.close()
     finally:
         await runner.cleanup()
 
 
 if __name__=="__main__":
-    with patch.object(connect,"new_client",Broker),patch.object(connect,"systems", AsyncMock(return_value=["Example"])):
+    with tempfile.TemporaryDirectory() as temp, patch.object(Path,"home",return_value=Path(temp)),patch.object(bridge,"tv_request",mock_tv),patch.object(connect,"new_client",Broker),patch.object(connect,"systems", AsyncMock(return_value=["Example"])):
         asyncio.run(test())
         print("Login, account selection, read, key invalidation OK")
