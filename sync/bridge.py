@@ -119,7 +119,6 @@ def tradovate(env, token, account):
 
 
 async def run():
-    global state
     logging.disable(logging.CRITICAL)
     kind = input("1 Lucid Rithmic / 2 Tradovate [1] ").strip() or "1"
     require(kind in ("1", "2"), "选项错误")
@@ -149,6 +148,12 @@ async def run():
         source = "Tradovate " + env
         namespace = account
         token = getpass("只读 Access Token ")
+    await stream(client, source, namespace, account, start, fee,
+                 env if not client else None, token if not client else None)
+
+
+async def stream(client, source, namespace, account, start, fee, env=None, token=None):
+    global state
     server = HTTPServer(("127.0.0.1", 18746), Handler)
     Thread(target=server.serve_forever, daemon=True).start()
     known, previous = {}, []
