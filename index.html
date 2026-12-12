@@ -1950,7 +1950,7 @@
     </button>
     <button class="settings-menu-item" id="btn-import">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-      Import JSON
+      Import JSON / CSV
     </button>
     <button class="settings-menu-item" id="btn-sample">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9"/></svg>
@@ -2712,7 +2712,7 @@
   <button data-lang-btn="en" onclick="setLang('en')">EN</button>
 </div>
 
-<input type="file" id="file-import" accept="application/json,.json" style="display:none" />
+<input type="file" id="file-import" accept="application/json,.json,text/csv,.csv" style="display:none" />
 
 <script>
 (function() {
@@ -5915,24 +5915,104 @@
     showToast('Exported ' + trades.length + ' records', 'success');
   }
 
+  function parseImportCSV(text) {
+  const rows=[]; let row=[], field='', quoted=false, closed=false;
+  const pushField=()=>{row.push(field);field='';closed=false;};
+  const pushRow=()=>{pushField();if(row.some(x=>x.trim()!==''))rows.push(row);row=[];};
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){if(c==='"'){if(text[i+1]==='"'){field+='"';i++;}else{quoted=false;closed=true;}}else field+=c;continue;}
+    if(c===','){pushField();continue;}
+    if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;pushRow();continue;}
+    if(c==='"'&&!field&&!closed){quoted=true;continue;}
+    if(closed||c==='"')throw Error('Malformed CSV');
+    field+=c;
+  }
+  if(quoted)throw Error('Unclosed CSV quote');
+  if(field||row.length||closed)pushRow();
+  if(!rows.length)throw Error('Empty file');
+  const headers=rows.shift().map(x=>x.trim());
+  if(headers.some(x=>!x)||new Set(headers.map(x=>x.toLowerCase())).size!==headers.length)throw Error('Invalid CSV headers');
+  return {headers,rows:rows.map(r=>{if(r.length!==headers.length)throw Error('CSV column count mismatch');return Object.fromEntries(headers.map((h,i)=>[h,r[i]]));})};
+}
+
+  function decodeTradeImport(raw) {
+  const text=raw.replace(/^\uFEFF/,'').trim();
+  if(!text)throw Error('Empty file');
+  let data, csvHeaders=[];
+  if(text[0]==='['||text[0]==='{')data=JSON.parse(text);
+  else {const parsed=parseImportCSV(text);data=parsed.rows;csvHeaders=parsed.headers;}
+  const key=k=>String(k).toLowerCase().replace(/[\s_-]/g,'');
+  const has=(keys,k)=>keys.some(x=>key(x)===key(k));
+  const get=(r,k)=>r&&typeof r==='object'?r[Object.keys(r).find(x=>key(x)===key(k))]:undefined;
+  const rowKeys=Array.isArray(data)?[...csvHeaders,...Object.keys(data.find(r=>r&&typeof r==='object')||{})]:[];
+  const wrapper=data&&!Array.isArray(data)&&typeof data==='object';
+  let orders=[], accounts=[], candidates=[], external=false, recognized=false;
+  if(wrapper){
+    if(!['trades','orders','accountInfo'].some(k=>Array.isArray(data[k])))throw Error('Unsupported JSON structure');
+    candidates=Array.isArray(data.trades)?data.trades:[];
+    orders=Array.isArray(data.orders)?data.orders:[];
+    accounts=Array.isArray(data.accountInfo)?data.accountInfo:[];
+    recognized=true;external=true;
+  }else if(Array.isArray(data)){
+    if(has(rowKeys,'Net Liq')&&has(rowKeys,'Total P/L')){accounts=data;recognized=true;external=true;}
+    else if(has(rowKeys,'Order ID')&&has(rowKeys,'Status')){orders=data;recognized=true;external=true;}
+    else if(has(rowKeys,'symbol')||(!csvHeaders.length&&data.length===0)){candidates=data;recognized=true;external=csvHeaders.length>0;}
+  }
+  if(!recognized)throw Error('Unsupported file format: use TradeBook JSON or Tradovate Orders / Account Info');
+  const num=v=>v===undefined||v===null||String(v).trim()===''?NaN:Number(v);
+  const date=v=>typeof v==='string'&&v.trim()!==''?Date.parse(v):NaN;
+  const excluded=r=>/reject|cancel|expire|working|pending|inactive|unfilled/i.test(String(get(r,'status')||''));
+  const valid=[];
+  for(const r of candidates){
+    if(!r||typeof r!=='object'||excluded(r))continue;
+    const symbol=String(get(r,'symbol')||'').trim().toUpperCase();
+    const side=String(get(r,'side')||'').toUpperCase();
+    const qty=num(get(r,'qty')),entry=num(get(r,'entry')),rawExit=get(r,'exit'),exit=rawExit===undefined||rawExit===null||rawExit===''?0:num(rawExit);
+    const entryDate=get(r,'entryDate'),exitDate=get(r,'exitDate')||entryDate;
+    const rawFee=get(r,'fee'),fee=rawFee===undefined||rawFee===null||rawFee===''?(external?NaN:0):num(rawFee);
+    if(!/^[A-Z0-9./^_-]{1,30}$/.test(symbol)||!['LONG','SHORT'].includes(side)||![qty,entry,exit,fee].every(Number.isFinite)||qty<=0||entry<=0||exit<0||fee<0||!Number.isFinite(date(entryDate))||!Number.isFinite(date(exitDate))||date(exitDate)<date(entryDate))continue;
+    if(external&&(!exit||!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(entryDate)||!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(exitDate)))continue;
+    const contract=symbol.match(/^([A-Z0-9]+?)[FGHJKMNQUVXZ]\d{1,4}$/);
+    const root=contract&&CONTRACT_SPECS[contract[1]]?.asset==='futures'?contract[1]:symbol;
+    const asset=get(r,'asset')||CONTRACT_SPECS[root]?.asset||'stock';
+    if(!['futures','forex','stock','crypto'].includes(asset)||(asset==='futures'&&(!CONTRACT_SPECS[root]||!Number.isSafeInteger(qty))))continue;
+    const id=String(get(r,'id')||'');
+    const optionalPrice=k=>{const v=num(get(r,k));return Number.isFinite(v)&&v>0?v:null;};
+    const trade={...(!external?r:{}),id:/^[a-zA-Z0-9_-]{1,160}$/.test(id)?id:uid(),symbol:root,asset,side,qty,entry,exit,fee,entryDate:new Date(date(entryDate)).toISOString(),exitDate:new Date(date(exitDate)).toISOString(),stop:optionalPrice('stop'),tp:optionalPrice('tp'),strategy:String(get(r,'strategy')||''),mood:Math.max(1,Math.min(5,num(get(r,'mood'))||3)),notes:String(get(r,'notes')||'')+(root!==symbol?' · '+symbol:''),images:!external&&Array.isArray(r.images)?r.images:[]};
+    valid.push(trade);
+  }
+  const balance=accounts.length?num(get(accounts[accounts.length-1],'Net Liq')):NaN;
+  const rejected=orders.filter(excluded).length;
+  return {valid,external,orders:orders.length,rejected,accounts:accounts.length,balance,skipped:candidates.length-valid.length};
+}
+
   function importJSON(file) {
     const reader = new FileReader();
+    reader.onerror = () => showToast('Unable to read file', 'error');
     reader.onload = async (e) => {
       try {
-        const data = JSON.parse(e.target.result);
-        if (!Array.isArray(data)) throw new Error('Invalid file format');
-        const valid = data.filter(t => t && t.symbol);
-        valid.forEach(t => {
-          if (!t.id) t.id = uid();
-          if (!t.asset) t.asset = 'stock';
-        });
-        if (valid.length === 0) { showToast('No valid records found', 'error'); return; }
-        const ok = await confirmDialog('Import Data', `Import ${valid.length} records, overwrite current ${trades.length}?`);
+        const result = decodeTradeImport(String(e.target.result));
+        const {valid, external, orders, rejected, accounts, balance, skipped} = result;
+        const zh = currentLang === 'zh-CN', tw = currentLang === 'zh-TW';
+        if (!valid.length) {
+          const balanceText = Number.isFinite(balance) ? ' · Net Liq $' + balance.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
+          const msg = zh ? '文件已识别：0 笔可导入交易，' + orders + ' 笔订单（' + rejected + ' 笔拒单/撤单等）。已有日志未修改。' : tw ? '檔案已識別：0 筆可匯入交易，' + orders + ' 筆訂單（' + rejected + ' 筆拒單/撤單等）。既有日誌未修改。' : 'File recognized: 0 importable trades; ' + orders + ' orders (' + rejected + ' rejected/cancelled/etc.). Existing trades unchanged.';
+          showToast(msg + balanceText, 'info');
+          return;
+        }
+        const unique = [...new Map(valid.map(t=>[t.id,t])).values()];
+        const known = new Set(trades.map(t=>t.id));
+        const incoming = external ? unique.filter(t=>!known.has(t.id)) : unique;
+        if (!incoming.length) { showToast('No new trades; existing records unchanged', 'info'); return; }
+        const skippedText = skipped ? ' · ' + skipped + ' invalid/incomplete rows skipped' : '';
+        const prompt = external ? 'Append ' + incoming.length + ' new trades; keep ' + trades.length + ' existing trades?' : 'Import ' + incoming.length + ' records, overwrite current ' + trades.length + '?';
+        const ok = await confirmDialog('Import Data', prompt + skippedText);
         if (!ok) return;
-        trades = valid;
+        trades = external ? [...trades,...incoming] : incoming;
         saveTrades();
         render();
-        showToast('Imported ' + valid.length + ' records', 'success');
+        showToast('Imported ' + incoming.length + ' records' + skippedText, 'success');
       } catch (err) {
         showToast('Import failed: ' + err.message, 'error');
       }
