@@ -13,7 +13,7 @@ section{background:white;padding:28px;border:1px solid #e7e9f1;border-radius:22p
 <p id="waiting">正在检查连接服务…</p>
 <section id="setup" hidden>
 <h1>连接交易账户</h1>
-<p>个人测试 · 读取平台最近 24 小时可见成交</p>
+<p>个人测试 · 读取平台最近 24 小时可见成交</p><p><a id="webLogin" href="https://0923cjp-cmyk.github.io/tradebook/beta/">没有应用参数？使用官方网页登录与报表 ↗</a></p>
 <div class="tabs"><button id="r">Rithmic</button><button id="t">Tradovate</button></div>
 <form id="auth" autocomplete="off">
 <fieldset id="rh">
@@ -54,6 +54,6 @@ section{background:white;padding:28px;border:1px solid #e7e9f1;border-radius:22p
 <div class="bar"><b>最近 24 小时</b><small id="updated"></small></div>
 <p id="state" role="status"></p>
 <div id="result"><table><thead><tr><th>本地时间</th><th>合约</th><th>方向</th><th>手数</th><th>价格</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p>显示逐笔成交，买卖方向不代表开仓或平仓。保持页面打开，每分钟刷新一次。仅供查看，不写入正式日志。</p>
+<p>显示逐笔成交，买卖方向不代表开仓或平仓。保持页面打开，每分钟刷新一次。点击同步后在日志页核对并启用自动写入。请保留两个页面。</p><button id="journal" class="primary" disabled>同步到日志 ↗</button><p id="shareState"></p>
 </section>
-</main><script type="module" src="./main.js"></script></body></html>
+</main><script type="module" src="./main.js?v=journal3"></script></body></html>
