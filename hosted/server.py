@@ -57,14 +57,20 @@ def build(vault, origin, callback):
     index = index[:index.index('  function stopFeed(')] + '''
   function setupFeed() {
     $('btn-sync').textContent='连接交易账户';
+    const broker = new URLSearchParams(location.search).get('platform');
+    const fromBeta = ['Tradovate','Rithmic'].includes(broker);
     $('btn-sync').onclick=async()=>{
       try {
         const token=await firebase.auth().currentUser.getIdToken();
         const r=await fetch('/broker/session',{method:'POST',headers:{Authorization:'Bearer '+token}});
         if(!r.ok||!(await r.json()).ok)throw Error();
-        location.assign('/broker');
+        location.assign(fromBeta ? '/broker?platform='+broker : '/broker');
       } catch {showToast('连接服务暂不可用，请重新登录','error')}
     };
+    if(fromBeta) {
+      history.replaceState(null,'','/');
+      $('btn-sync').click();
+    }
   }
 ''' + index[index.index('  // Strategies Persistence'):]
     index=index[:index.index('<dialog id="sync-box"')]+'</body></html>'
