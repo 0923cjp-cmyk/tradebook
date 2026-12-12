@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeBook · 连接 Rithmic</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#20233a;font:15px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{background:white;max-width:440px;width:94vw;padding:32px;border-radius:24px;box-shadow:0 16px 60px #28204810}
+header{display:flex;align-items:center;justify-content:space-between}b{font-size:18px;letter-spacing:-.5px}small{color:#177558;background:#e4f8ee;border-radius:18px;padding:4px 12px}h1{font-size:25px;margin:26px 0 4px}p{color:#646981;font-size:14px;margin:4px 0 16px}
+label{display:block;font-weight:550;margin:14px 0 5px}input,select,button{font:inherit;color:inherit;border:1px solid #d9ddea;width:100%;border-radius:11px;padding:11px 14px;background:white}input:focus,select:focus{outline:2px solid #6550cf}button{background:#6046d9;color:white;cursor:pointer;border:none;font-weight:600;margin-top:18px}button:disabled{opacity:.55}input[type=checkbox]{width:auto;accent-color:#6046d9}#stop{background:#f1effe;color:#593fbb}#message{margin:14px 0 0;color:#9c352e;font-size:14px}#key{font:14px monospace;background:#f7f7fc}#count{color:#157551}
+</style>
+<main><header><b>TradeBook</b><small>本机连接</small></header>
+<form id="login" hidden autocomplete="off">
+<h1>连接 Rithmic</h1><p>使用你的 Rithmic 登录信息。请选择与 R | Trader Pro 一致的交易系统。</p>
+<label for="system">交易系统 · System</label><input id="system" list="systems" required placeholder="选择或输入系统名称"><datalist id="systems"></datalist>
+<label for="user">用户名</label><input id="user" required spellcheck="false" autocapitalize="none">
+<label for="password">密码</label><input id="password" type="password" required autocomplete="off">
+<button id="connect">登录并读取账户</button></form>
+<form id="choose" hidden>
+<h1>选择交易账户</h1><p>本次只读取所选账户。起点前须已平仓，起点之后的记录应完整且未手工录入。</p>
+<label for="account">交易账户</label><select id="account" required></select>
+<label for="start">空仓起点 · 本机时间，最近 24 小时</label><input id="start" type="datetime-local" required>
+<label for="fee">单边每手费用（美元，0 表示毛利）</label><input id="fee" type="number" required min="0" step="any" value="0">
+<label><input type="checkbox" id="flat" required> 已确认空仓起点和记录范围</label>
+<button id="read">开始读取成交</button></form>
+<section hidden id="result"><h1>成交同步</h1><p id="count">正在等待 Rithmic 返回成交…</p>
+<div id="paired" hidden><p>在 TradeBook 设置中打开「自动同步」，输入本次配对码。请保持同步程序和日志页面运行。</p>
+<input id="key" aria-label="临时配对码" readonly><button id="copy">复制配对码</button></div></section>
+<div id="message" role="alert"></div><button id="stop" hidden>停止并退出账户</button>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const token=location.hash.slice(1);
+history.replaceState(null,'','/');
+let timer,run=0;
+async function api(action,body={}){
+ const res=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Session':token},body:JSON.stringify(body)});
+ if(!res.ok)throw Error('本机连接已失效，请重新启动同步程序。');
+ const data=await res.json();
+ if(data.error)throw Error(data.error);
+ return data;
+}
+function error(e){el('message').textContent=e.message}
+function stage(name){
+ for(const id of ['login','choose','result'])el(id).hidden=id!==name;
+ el('stop').hidden=name==='login';el('message').textContent='';
+}
+function localTime(date){return new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16)}
+if(!token||location.hostname!=="127.0.0.1"){el('connect').disabled=true;error(Error('请双击本机 start.cmd 启动。'))}
+else el("login").hidden=false;
+if(!el("login").hidden)api('systems').then(data=>{for(const s of data.systems)el('systems').append(new Option(s,s))}).catch(error);
+el('login').onsubmit=async e=>{
+ e.preventDefault();el('connect').disabled=true;el('message').textContent='正在连接…';
+ try{
+  const request=api('login',{system:el('system').value,user:el('user').value,password:el('password').value});
+  el('password').value='';
+  const {accounts}=await request;
+  el('account').replaceChildren(...accounts.map(a=>new Option(a,a)));
+  el('start').value=localTime(new Date(new Date().setHours(0,0,0,0)));
+  stage('choose');
+ }catch(err){error(err)}finally{el('connect').disabled=false}
+};
+async function status(id){
+ try{
+  const data=await api('status');
+  if(id!==run)return;
+  if(data.key){
+   el('key').value=data.key;el('paired').hidden=false;
+   el('count').textContent='账户 '+el('account').value+' · 已配对 '+data.count+' 条 · 未平 '+data.pending+' 手';
+  }
+  timer=setTimeout(()=>status(id),data.key?15000:1200);
+ }catch(err){if(id===run){el('paired').hidden=true;el('count').textContent='同步已暂停';error(err)}}
+}
+el('choose').onsubmit=async e=>{
+ e.preventDefault();el('read').disabled=true;
+ const id=++run;
+ try{
+  await api('start',{account:el('account').value,fee:el('fee').value,start:new Date(el('start').value).toISOString(),flat:el('flat').checked});
+  if(id===run){stage('result');status(id)}
+ }catch(err){error(err)}finally{el('read').disabled=false}
+};
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('key').value);el('copy').textContent='已复制'}catch{el('key').select()}};
+el('stop').onclick=async()=>{
+ run++;clearTimeout(timer);el('stop').disabled=true;
+ try{await api('stop');el('key').value='';el('paired').hidden=true;el('account').replaceChildren();el('flat').checked=false;el('count').textContent='正在等待 Rithmic 返回成交…';el('copy').textContent='复制配对码';stage('login')}
+ catch(err){error(err)}finally{el('stop').disabled=false}
+};
+</script></html>
