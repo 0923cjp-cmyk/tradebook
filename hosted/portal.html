@@ -63,7 +63,11 @@ async function refresh(only=false){
  $('system').replaceChildren(...d.systems.filter(Boolean).map(s=>new Option(s,s)));
  $('platform').options[0].disabled=!$('system').options.length;
  $('platform').options[1].disabled=!d.tv;
+ const chosen=new URLSearchParams(location.search).get('platform');
+ if(chosen==='Tradovate' && d.tv)$('platform').value='tradovate';
+ if(chosen==='Rithmic' && $('system').options.length)$('platform').value='rithmic';
  if(!$('system').options.length)$('platform').value='tradovate';
+ if(!d.tv)$('platform').value='rithmic';
  $('go').disabled=!d.tv&&!$('system').options.length;
  if($('go').disabled)$('notice').textContent='平台尚未配置，当前无法连接。';
  selectPlatform();
