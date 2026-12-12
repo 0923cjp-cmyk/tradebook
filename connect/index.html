@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' wss://rprotocol.rithmic.com:443; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>连接交易账户 · TradeBook</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#191b34;background:#f6f7fb;font:14px/1.65 system-ui,"Microsoft Yahei",sans-serif}main{max-width:960px;margin:auto;padding:26px 18px}header,.bar{display:flex;gap:12px;align-items:center;justify-content:space-between}
+a{color:#5f4bd4;text-decoration:none}header b{letter-spacing:-.7px;font:bold 21px Arial}header b:before{content:'T';color:white;background:#644de8;padding:5px 10px;border-radius:10px;margin-right:9px}
+section{background:white;padding:28px;border:1px solid #e7e9f1;border-radius:22px;box-shadow:0 12px 38px #15245706;margin:32px auto}#setup{max-width:466px}h1{font-size:23px;margin:0 0 8px}p,small{color:#686f88;margin:8px 0 12px}label{display:block;margin:12px 0}input,select,button{font:inherit;padding:10px 12px;border:1px solid #dce0eb;border-radius:10px;color:inherit;background:#fff;min-width:0;max-width:100%}input,select{display:block;width:100%;margin-top:5px}button{font-weight:600;cursor:pointer}button:disabled{opacity:.55;cursor:wait}button.primary{background:#6146db;border-color:#6146db;color:#fff;width:100%;margin-top:12px}.tabs{display:flex;background:#f1f2f8;padding:4px;border-radius:12px;margin:18px 0}.tabs button{background:none;border:none;width:50%;padding:7px;color:#73778a}.tabs [aria-pressed=true]{background:white;color:#5745c6;box-shadow:0 1px 4px #18254c12}summary{color:#614cca;cursor:pointer;margin:10px 0}#err{color:#ac364a;overflow-wrap:anywhere}#info{color:#596782;margin-bottom:0}#callback{font-size:12px;overflow-wrap:anywhere;background:#f4f5fc;padding:10px;border-radius:9px}#summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}#summary div{background:#f6f7fb;border-radius:12px;padding:16px;color:#6c728a}strong{display:block;color:#161c35;font-size:23px}table{border-collapse:collapse;white-space:nowrap;width:100%;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #edf0f6;padding:11px;text-align:right}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#757d93}#view button{white-space:nowrap}#state{color:#525a75}#result{overflow:auto;max-height:55vh}.buy{color:#007f5d}.sell{color:#c03954}[hidden]{display:none!important}fieldset{padding:0;margin:0;border:0;min-width:0}#reloadSystems{font-size:12px;padding:4px 9px}#waiting{text-align:center;margin-top:42px}#help{font-size:13px}input[type=checkbox]{display:inline;width:auto;accent-color:#6249df}
+@media(max-width:550px){section{margin:22px 0;padding:19px}#summary div{padding:10px;font-size:12px}strong{font-size:19px}h1{font-size:21px}main{padding:20px 12px}td,th{padding:9px 6px}table{font-size:12px}header{padding:0 5px}}
+</style></head>
+<body><main>
+<header><b>TradeBook</b><a href="https://0923cjp-cmyk.github.io/tradebook/beta/">返回测试页 ↗</a></header>
+<p id="waiting">正在检查连接服务…</p>
+<section id="setup" hidden>
+<h1>连接交易账户</h1>
+<p>个人测试 · 读取平台最近 24 小时可见成交</p>
+<div class="tabs"><button id="r">Rithmic</button><button id="t">Tradovate</button></div>
+<form id="auth" autocomplete="off">
+<fieldset id="rh">
+<div class="bar">交易系统 · System <button id="reloadSystems" type="button">获取系统列表</button></div>
+<input id="system" aria-label="System" list="systems" required placeholder="与 R | Trader Pro 保持一致"><datalist id="systems"></datalist>
+<small id="sysStatus"></small>
+<label>Rithmic 用户名<input id="username" autocomplete="username" required></label>
+<label>Rithmic 密码<input id="password" autocomplete="current-password" type="password" required></label>
+<details id="appFields"><summary>应用设置</summary>
+<p>输入获批的应用名称和版本。应用配置完成后无需重复填写。</p>
+<label>App Name<input id="app" maxlength="100"></label><label>App Version<input id="version" maxlength="40"></label>
+</details>
+<small>浏览器直连 Rithmic，密码不经过 TradeBook 服务器。请留意账户的并发连接限制。</small>
+</fieldset>
+<fieldset id="tv">
+<label>交易环境<select id="env"><option value="demo">Demo · 模拟</option><option value="live">Live · 实盘</option></select></label>
+<label>授权方式<select id="method"><option value="oauth">Tradovate 官方登录</option><option value="token">已有只读 Access Token</option></select></label>
+<fieldset id="manual">
+<p id="help">此站尚未预置 OAuth 应用。个人联调可用你获批的 Client ID，回调地址须完全匹配。授权完成后用对应应用密钥换取令牌。</p>
+<div id="callback"></div>
+<label>OAuth Client ID<input id="client" required maxlength="180" spellcheck="false"></label>
+</fieldset>
+<fieldset id="accessMode"><label>只读 Access Token<input id="access" type="password" autocomplete="off" required></label></fieldset>
+<small id="tvHint">交易账号和密码仅在 Tradovate 官方页面输入。授权后，本站后台会用令牌读取账户和成交。</small>
+</fieldset>
+<fieldset id="complete">
+<p>请在两分钟内填写刚才授权的应用密钥。密钥只用于本次换取访问令牌，不写入代码或数据库。</p>
+<label>OAuth Client Secret<input type="password" id="secret" required autocomplete="off"></label>
+<a href="?broker=Tradovate">重新登录</a>
+</fieldset>
+<button class="primary" id="go">继续</button></form>
+<p id="info" role="status"></p><p id="err" role="alert"></p>
+</section>
+<section id="view" hidden>
+<div class="bar"><h1 id="source"></h1><button id="stop">断开连接</button></div>
+<div class="bar"><select id="account" aria-label="选择交易账户"></select><button id="refresh">刷新</button></div>
+<div id="summary"><div>成交笔数<strong id="total">—</strong></div><div>买入手数<strong id="buy">—</strong></div><div>卖出手数<strong id="sell">—</strong></div></div>
+<div class="bar"><b>最近 24 小时</b><small id="updated"></small></div>
+<p id="state" role="status"></p>
+<div id="result"><table><thead><tr><th>本地时间</th><th>合约</th><th>方向</th><th>手数</th><th>价格</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>显示逐笔成交，买卖方向不代表开仓或平仓。保持页面打开，每分钟刷新一次。仅供查看，不写入正式日志。</p>
+</section>
+</main><script type="module" src="./main.js"></script></body></html>
