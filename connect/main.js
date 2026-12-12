@@ -9,6 +9,7 @@ async function api(action,body={}){
  const d=await res.json();if(!res.ok||d.error)throw Error(d.error||'连接服务暂时不可用。');return d
 }
 function mode(){
+ if($('webLogin'))$('webLogin').href='https://0923cjp-cmyk.github.io/tradebook/beta/?v=journal3#'+(tv?'Tradovate':'Rithmic');
  message();$('info').textContent='';
  const token=$('method').value==='token';
  for(const [id,hide] of Object.entries({rh:tv,tv:!tv||finish,manual:token||cfg.oauth,complete:!finish,accessMode:!token})){
@@ -35,7 +36,27 @@ function show(d){
  $('setup').hidden=true;$('view').hidden=false;
  $('source').textContent=tv?'Tradovate · '+d.env:'Rithmic';refresh()
 }
+const journalOrigin='https://0923cjp-cmyk.github.io';
+let journalTab,packet,linked=false;
+function disconnectJournal(){
+ packet=null;linked=false;journalTab=null;
+ if($('shareState'))$('shareState').textContent='';
+}
+function sendRows(){
+ if(linked&&packet&&journalTab&&!journalTab.closed)journalTab.postMessage(packet,journalOrigin);
+}
+if($('journal'))$('journal').onclick=()=>{
+ linked=false;
+ journalTab=window.open(journalOrigin+'/tradebook/beta/?v=journal3#receive','_blank');
+ $('shareState').textContent=journalTab?'请在新窗口核对成交并登录日志。':'请允许弹窗后重试。'
+};
+window.addEventListener('message',e=>{
+ if(journalTab&&e.source===journalTab&&e.origin===journalOrigin&&e.data?.type==='tradebook-ready'){
+  linked=true;sendRows()
+ }
+});
 function wipe(){
+ packet=null;if($('journal'))$('journal').disabled=true;
  $('rows').replaceChildren();$('state').textContent='';$('updated').textContent='';
  for(const k of ['total','buy','sell'])$(k).textContent='—'
 }
@@ -63,7 +84,9 @@ async function refresh(){
   for(const s of ['Buy','Sell'])$(s.toLowerCase()).textContent=list.reduce((a,v)=>a+(v.side===s?v.qty:0),0);
   $('state').textContent=list.length?'':'平台未返回近 24 小时成交。请确认所选账户及历史数据权限。';
   $('updated').textContent='更新于 '+new Date().toLocaleTimeString();
-  timer=setTimeout(refresh,60000);
+  packet={type:'tradebook-fills',source:$('source').textContent.replace(' · ',' '),account:id,rows:list};
+  if($('journal'))$('journal').disabled=false;
+  sendRows();timer=setTimeout(refresh,60000);
  }catch(e){if(n===revision)$('state').textContent='读取暂停 · '+e.message}
  finally{if(n===revision)$('refresh').disabled=false}
 }
@@ -88,16 +111,16 @@ $('auth').onsubmit=async e=>{
  }catch(err){conn?.close();conn=null;message(err.message)}
  finally{$('go').disabled=$('r').disabled=$('t').disabled=$('method').disabled=false;$('info').textContent=''}
 };
-$('account').onchange=$('refresh').onclick=refresh;
+$('account').onchange=()=>{disconnectJournal();refresh()};$('refresh').onclick=refresh;
 $('reloadSystems').onclick=systems;
 $('stop').onclick=async()=>{
- clearTimeout(timer);revision++;conn?.close();conn=null;wipe();$('account').replaceChildren();
+ disconnectJournal();clearTimeout(timer);revision++;conn?.close();conn=null;wipe();$('account').replaceChildren();
  $('view').hidden=true;$('setup').hidden=false;finish=false;$('auth').reset();mode();
  if(tv)try{await api('exit')}catch{message('未确认会话已清除，请清除此站点的 Cookie。')}
 };
 $('r').onclick=()=>{tv=false;finish=false;mode()};$('t').onclick=()=>{tv=true;finish=false;mode()};
 $('method').onchange=mode;
-window.addEventListener('pagehide',()=>{clearTimeout(timer);revision++;conn?.close();wipe()});
+window.addEventListener('pagehide',()=>{disconnectJournal();clearTimeout(timer);revision++;conn?.close();wipe()});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 async function init(){
  if(window.top!==window||location.origin!=='https://tradebook-journal-d5n.pages.dev'){
