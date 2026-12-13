@@ -92,6 +92,8 @@ th:first-child,td:first-child{text-align:left;padding-left:24px}td:last-child,th
 <section class="panel" id="records"><div class="top"><h2>已平仓交易</h2><select id="symbol" aria-label="筛选合约"></select></div><div class="scroll"><table><thead><tr><th>平仓时间</th><th>品种</th><th>方向</th><th>手数</th><th>开仓价</th><th>平仓价</th><th>净盈亏</th></tr></thead><tbody id="body"></tbody></table></div></section>
 <p id="foot"></p>
 </main>
+<script src="../vendor/fflate.min.js"></script>
+<script src="../vault.js?v=3"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -288,7 +290,7 @@ async function saveBatch(){
    const s=(await tx.get(ref)).data()||{};
    check(!('trades' in s)||Array.isArray(s.trades),'日志格式异常，未覆盖。');
    check(gen===epoch&&user?.uid===uid&&auth.currentUser?.uid===uid&&batch===b&&ui('flat').checked,'登录或数据已变化，已停止。');
-   const old=s.trades??[],extra=merge(old,b.trades);
+   const old=s.trades??[],all=await TBVault.read(ref.parent,s,false),extra=merge(all,b.trades);
    if(extra.length)tx.set(ref,{trades:old.concat(extra),updatedAt:Math.max(Date.now(),Number(s.updatedAt||0)+1)},{merge:true});
    return extra.length
   });
@@ -384,12 +386,24 @@ if(location.hash==='#receive'&&window.opener){
 }
 $('connect').onclick=()=>connect();
 function error(s){$('msg').hidden=!s;$('msg').textContent=s}
+let historyVersion=0;
 function read(){
+ historyVersion++;
  if(unsub)unsub();historyRows=[];loading=!!user;problem='';render();
  if(!user)return;
  const uid=user.uid;
- unsub=db.collection('users').doc(uid).collection('data').doc('trades').onSnapshot(s=>{
-  if(uid!==user?.uid)return;const a=s.data()?.trades;historyRows=Array.isArray(a)?a:[];loading=false;problem='';if(!sample)render();
+ unsub=db.collection('users').doc(uid).collection('data').doc('trades').onSnapshot(async s=>{
+  if(uid!==user?.uid)return;
+  const version=++historyVersion;
+  try{
+   const rows=await TBVault.read(s.ref.parent,s.data()||{},false);
+   if(uid!==user?.uid||version!==historyVersion)return;
+   historyRows=rows;loading=false;problem='';
+  }catch{
+   if(uid!==user?.uid||version!==historyVersion)return;
+   loading=false;historyRows=[];problem='日志分片读取失败，请刷新重试。';
+  }
+  if(!sample)render();
  },()=>{if(uid!==user?.uid)return;loading=false;historyRows=[];problem='请检查登录状态与日志访问权限。';if(!sample)render()})
 }
 async function login(){
