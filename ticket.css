@@ -1,0 +1,91 @@
+/* Shared Beijing session disclosure and C ticket */
+.tb-clock {font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-1);margin-top:14px;border-top:1px solid var(--rim)}
+.tb-clock>summary,#review-fields>summary{
+ display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;min-height:49px;padding:10px 0;font-size:13px;color:var(--text-1)
+}
+.tb-clock>summary::-webkit-details-marker,#review-fields>summary::-webkit-details-marker{display:none}
+.tb-clock>summary:after{display:none}
+.tb-clock>summary>span{flex:1}
+.tb-clock time {margin-left:4px;white-space:nowrap;color:var(--text-0);font-weight:550}
+.tb-clock svg{flex:none;color:var(--text-2)}
+.tb-clock[open] .clock-chevron{transform:rotate(180deg)}
+.session-label{white-space:nowrap;display:inline-flex;align-items:center;border:1px solid var(--rim);background:var(--lens),var(--button);box-shadow:var(--bevel);border-radius:30px;padding:5px 10px;font-size:12px;gap:6px;font-weight:550}
+.session-label:before{content:"";height:6px;width:6px;border-radius:50%;background:var(--dot,var(--text-2));box-shadow:0 0 6px var(--dot,transparent)}
+[data-session="asia"]{--dot:#a477fa}
+[data-session="london"]{--dot:#36a2fb}
+[data-session="newyork"]{--dot:#11c196}
+.clock-body{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin-bottom:14px;padding:12px 11px 13px;background:var(--well);border-radius:17px}
+.clock-caption{display:flex;justify-content:space-between;gap:4px;align-items:center;flex-wrap:wrap}
+.clock-caption strong{color:var(--accent-hover);font-weight:550}
+.clock-ranges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;font-size:11px;text-align:center}
+.clock-ranges span{border-radius:11px;padding:7px 0;overflow-wrap:anywhere}
+.clock-ranges b{display:block;margin-top:3px;font-size:clamp(10px,2.75vw,11px);font-weight:550}
+.clock-ranges .current{background:var(--lens),var(--button);box-shadow:var(--bevel);color:var(--accent-hover)}
+.clock-body label{display:flex;align-items:center;justify-content:space-between;flex-direction:row;min-width:0;gap:6px;flex-wrap:wrap}
+.clock-body label[hidden]{display:none}
+.clock-body input[type=datetime-local]{flex:1 1 200px;width:0;min-width:0;max-width:100%;box-sizing:border-box;font:inherit;font-size:16px;border-radius:12px;padding-inline:8px;height:42px;color:var(--text-0)}
+.clock-body input::-webkit-date-and-time-value{text-align:left;margin:0}
+.clock-body small{font-size:11px;line-height:1.6;color:var(--text-2)}
+#trade-modal .modal{max-width:500px}
+#trade-modal .modal-header{padding:15px 20px}
+#trade-modal .modal-body{padding-block:16px 6px}
+#trade-form .ticket-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#trade-form .form-group{min-width:0;gap:6px}
+#trade-form .ticket-grid :is(.form-input,.form-select,.segment){height:44px;border-radius:14px;min-width:0}
+#trade-form .ticket-grid .segment{border-radius:28px;display:flex;align-items:stretch}
+#trade-form .segment button{flex:1}
+#trade-form .ticket-grid input{font-size:16px;font-variant-numeric:tabular-nums;appearance:textfield}
+#trade-form input::-webkit-inner-spin-button{appearance:none}
+#trade-form .ticker{display:flex;gap:8px;align-items:center}
+#trade-form .ticker #f-asset{width:29%;padding-inline:10px 24px;background-position:right 8px center;font-size:13px}
+#trade-form .ticker #sym-dd{flex:1;position:static;min-width:0}
+#trade-form .ticker{position:relative}
+#trade-form #sym-dd-btn{height:44px;padding:7px 10px}
+#trade-form .exit-field{position:relative;display:flex}
+#trade-form #f-exit{padding:8px 47px 8px 10px}
+#trade-form #f-exit::placeholder{font-size:12px}
+#trade-form #f-exit-be{position:absolute;top:6px;right:5px;padding:0 7px;min-height:32px;height:32px;min-width:0;border-radius:11px;font-size:11px;color:var(--accent-hover)}
+#trade-form .totals{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--well);box-shadow:inset 0 1px 2px #1412290f,0 1px var(--shine);border-radius:17px;padding:12px 0;margin-top:2px}
+.totals>div{text-align:center;font-size:12px;color:var(--text-1)}
+.totals>div+div{border-left:1px solid var(--rim)}
+.totals strong{display:block;margin-top:4px;font-size:clamp(15px,4.4vw,18px);letter-spacing:-.45px;overflow-wrap:anywhere;line-height:1.25;font-variant-numeric:tabular-nums}
+#review-fields{border-top:1px solid var(--rim)}
+#review-fields>summary:after{content:"＋";margin-left:auto;font-size:17px;color:var(--accent)}
+#review-fields[open]>summary:after{content:"−"}
+#trade-modal .modal-footer .primary{flex:2}
+#trade-modal .modal-footer .ghost{flex:1}
+#trade-form .form-error.show{margin:6px 0 12px}
+.session-grid .session-extra{grid-column:1/-1;font-size:12px;line-height:1.6;color:var(--text-1)}
+.session-card .session-time{font-variant-numeric:tabular-nums;line-height:1.6}
+@media(max-width:375px){
+ .tb-clock>summary{font-size:12px;gap:5px}
+ .tb-clock .session-label{padding:5px 8px}
+ #trade-form .ticket-grid{gap:10px}
+ #trade-form .ticker #f-asset{width:32%}
+ #trade-form #f-exit{padding-left:7px;padding-right:43px}
+ #trade-form .ticket-grid input{padding-inline:8px}
+}
+@media(max-width:350px){
+ .clock-body label{align-items:stretch;flex-direction:column}
+ .clock-body input[type=datetime-local]{width:100%;flex:none}
+ .clock-ranges b{font-size:9px}
+}
+
+#trade-form .sym-dd-current .sym-label{flex-shrink:0;max-width:100%}
+#trade-form #sym-dd-btn{gap:5px}
+#trade-form .sym-dd-current{gap:8px}
+#trade-form #sym-dd-menu{max-height:min(335px,49dvh)}
+#trade-form .sym-dd-current .sym-sub{margin-left:auto}
+@media(max-width:440px){
+ #trade-form .sym-dd-current .sym-sub{display:none}
+ #trade-form .sym-dd-current .sym-label{font-size:14px}
+ #trade-form .ticker #f-asset{font-size:14px}
+}
+@media(max-height:750px){
+ #trade-form .ticket-grid{row-gap:9px}
+ #trade-form .form-group{gap:4px}
+ #trade-modal .modal-body{padding-block:11px 4px}
+ #trade-form .tb-clock{margin-top:9px}
+ #trade-modal .modal-header{padding-block:11px}
+}
+

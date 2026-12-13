@@ -24,7 +24,7 @@ article{min-width:0}section{border:1px solid var(--rim);padding:19px;background:
 h2{font-size:18px;margin:0;color:var(--text-0)}.pill{font-size:11px;color:var(--accent-hover);background:var(--accent-soft);padding:5px 10px;border-radius:30px}
 .ticket{margin-top:16px;font-weight:650;padding:10px 13px}.ticket img{border-radius:50%;width:31px;height:31px}.ticket small{font-weight:450;margin-left:auto}.ticket svg{width:14px}
 label{font-size:12px;flex-direction:column;align-items:stretch;gap:6px;min-width:0}label>*{color:var(--text-0)}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}.wide{display:block;margin-top:13px}.wide select{margin-top:6px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:13px}.wide{display:block;margin-top:13px}.wide select{margin-top:6px}
 .side,.switch{background:var(--well);border-radius:30px;gap:3px;padding:4px;height:44px}
 .side button,.switch button{border:0;padding:7px 0;width:100%;font-size:13px;border-radius:22px;background:none;box-shadow:none;height:100%}
 .side button.on{background:var(--lens),var(--green-soft);color:var(--green-strong);box-shadow:var(--bevel)}
@@ -41,7 +41,7 @@ footer{border-top:1px solid var(--rim);padding-top:15px}footer button{border-rad
 .price-route label:before{content:"";position:absolute;left:-23px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
 .price-route label:last-child:before{background:var(--mint);box-shadow:0 0 0 4px var(--green-soft)}
 .plan{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:15px;background:var(--well);border-radius:16px;padding:13px 0}
-.plan div+div{border-left:1px solid var(--rim)}.plan strong{display:block;margin-top:4px;font-size:17px}.gain{color:var(--green-strong)}
+.plan div+div{border-left:1px solid var(--rim)}.plan strong{overflow-wrap:anywhere;display:block;margin-top:4px;font-size:17px}.gain{color:var(--green-strong)}
 textarea{height:65px;resize:vertical}.status{color:var(--accent-hover);font-size:12px;text-align:center;margin-top:10px}.status:empty{display:none}
 .sr{margin-top:18px;text-align:center;font-size:12px;color:var(--text-2)}
 @media(max-width:980px){
@@ -49,44 +49,48 @@ textarea{height:65px;resize:vertical}.status{color:var(--accent-hover);font-size
  nav{display:flex;gap:5px;padding:4px;border-radius:24px;background:var(--well);margin-bottom:17px}nav button{flex:1;border-radius:20px;background:none;box-shadow:none;border:0;padding:10px 2px;font-size:13px}
  #samples{display:block}article:not(.on),h1{display:none}article>p{margin:0 4px 12px;font-size:12px}section{padding:16px}#theme{padding:8px 12px!important}
 }
-.closing[hidden]{display:none!important}</style></head>
+.closing[hidden]{display:none!important}</style><link rel="stylesheet" href="ticket.css?v=1"></head>
 <body><div id="ambient"><i></i><i></i><i></i></div><main>
 <header><div class="flex"><svg width="30" height="30" viewBox="0 0 40 40"><path fill="#9176ff" d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z"/><path fill="#744bfb" d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z"/></svg><strong>TradeBook</strong><small>新建交易</small></div><button id="theme">切换浅色</button></header>
 <nav><button>A 快记</button><button>B 开平仓</button><button>C 风险</button></nav>
 <div id="samples"></div><p class="sr">交互样稿 · 示例使用 MNQ，每点 $2 · 仅供试填，不连接账户或保存数据</p>
-</main><script src="marks.js"></script>
+</main><script src="session-clock.js?v=1"></script><script src="marks.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const inp=(text,id,value,be=false)=>`<label>${text}<span class="${be?'half':''}"><input aria-label="${text}" inputmode="decimal" data-key="${id}" value="${value}" placeholder="${id==='exit'?'持仓留空':'选填'}">${be?'<button class="be">保本</button>':''}</span></label>`;
 const strategy='<label class="wide">策略<select><option>IVB</option><option>Scalping</option><option>未指定</option></select></label>';
 const core=`<div class="ticket"><img src="${tradeMarks.NQ}">MNQ<small>Micro E-mini Nasdaq-100</small></div>
 <div class="row"><label>方向<div class="side"><button class="on">做多</button><button>做空</button></div></label>${inp('合约数量','qty',2)}</div>`;
-const entry=inp('入场价','entry',22000),exit=inp('出场价','exit',22075,true),protection=`<div class="row">${inp('止损价','sl',21962.5)}${inp('止盈价','tp',22075)}</div>`;
-const costs=`<div class="row">${inp('手续费 ($)','fee',0)}<label>日期<input type="date" value="2026-12-11"></label></div><div class="row"><label>入场时间<input type="time" value="22:32"></label><label class="closing">出场时间<input type="time" value="22:48"></label></div>`;
+const entry=inp('入场价','entry',22000),exit=inp('出场价','exit',22075,true),protection=`<div class="row">${inp('止损价','sl',21962.5)}${inp('手续费 ($)','fee',1)}</div>`;
+const clock='<details class="tb-clock"></details>';
 const review='<details><summary>复盘 · 情绪、笔记与截图</summary><div class="row"><select aria-label="情绪"><option>平静</option><option>焦虑</option><option>兴奋</option></select><button class="pic">＋ 截图预览</button></div><textarea placeholder="这次执行符合计划吗？" style="margin-top:10px"></textarea></details>';
 const pnl='<div class="split strip"><small>净盈亏</small><strong class="net gain"></strong></div>';
 const versions=[
- ['单页快记','常用字段一屏填完，出场留空即为持仓。',core+'<div class="row">'+entry+exit+'</div>'+strategy+pnl+'<details><summary>风险、时间与费用</summary>'+protection+costs+'</details>'],
- ['开仓 / 平仓','盘中先记入场，平仓后再补结果。','<div class="switch"><button class="on">持仓中</button><button>已平仓</button></div>'+core+'<div class="price-route">'+entry+'<div class="closing" hidden>'+exit+'</div></div>'+protection+strategy+'<div class="closing" hidden>'+pnl+'</div><details><summary>时间与费用</summary>'+costs+'</details>'],
- ['风险优先','适合固定风险交易，实时核算计划与实际 R。',core+'<div class="row">'+entry+exit+'</div>'+protection+'<div class="plan"><div><small>初始风险</small><strong class="risk drop"></strong></div><div><small>计划盈亏比</small><strong class="target"></strong></div><div><small>实际 R</small><strong class="real gain"></strong></div></div>'+strategy+'<details><summary>时间与费用</summary>'+costs+'</details>']
+ ['单页快记','常用字段一屏填完，出场留空即为持仓。',core+'<div class="row">'+entry+exit+'</div>'+strategy+pnl+'<details><summary>止损与费用</summary>'+protection+'</details>'+clock],
+ ['开仓 / 平仓','盘中先记入场，平仓后再补结果。','<div class="switch"><button class="on">持仓中</button><button>已平仓</button></div>'+core+'<div class="price-route">'+entry+'<div class="closing" hidden>'+exit+'</div></div>'+protection+strategy+'<div class="closing" hidden>'+pnl+'</div>'+clock],
+ ['风险优先','按入场时间自动分盘，R 按扣费后净盈亏计算。',core+'<div class="row">'+entry+exit+'</div>'+protection+'<div class="plan"><div><small>初始风险</small><strong class="risk drop"></strong></div><div><small>净盈亏</small><strong class="net"></strong></div><div><small>R</small><strong class="real gain"></strong></div></div>'+strategy+clock]
 ];
 $('#samples').innerHTML=versions.map(([title,subtitle,body],i)=>`<article><h1><span>${'ABC'[i]}</span>${title}</h1><p>${subtitle}</p><section><div class="split"><h2>新建交易</h2><small class="pill">期货</small></div>${body}${review}<footer><button class="reset">重置</button><button class="primary">${i===1?'记录持仓':'保存交易'}</button></footer><div class="status" role="status"></div></section></article>`).join('');
 function select(i){$$('nav button').forEach((el,j)=>el.classList.toggle('on',i===j));$$('article').forEach((el,j)=>el.classList.toggle('on',i===j))}
-$$('nav button').forEach((b,i)=>b.onclick=()=>select(i));select(Math.max(0,'ABC'.indexOf(location.hash.slice(1))));
+$$('nav button').forEach((b,i)=>b.onclick=()=>{select(i);history.replaceState(null,'','#'+'ABC'[i])});
+function route(){select(({A:0,B:1,C:2})[location.hash.slice(1)]??2)}
+window.addEventListener('hashchange',route);route();
 $('#theme').onclick=()=>{let dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';$('#theme').textContent=dark?'切换浅色':'切换深色'};
-$$('section').forEach(root=>{
+$$('section').forEach((root,i)=>{
+ const time=TBClock.mount(root.querySelector('.tb-clock'),cn=>cn,'sample-'+i);
+ time.reset();
  const find=s=>root.querySelector(s),field=k=>find('[data-key="'+k+'"]'),n=k=>+field(k).value;
  const usd=x=>x.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:0});
  function update(){
-  const open=!!find('.switch button:first-child.on'),dir=find('.side button.on:first-child')?1:-1,qty=n('qty'),entry=n('entry'),risk=(entry-n('sl'))*dir*qty*2,target=(n('tp')-entry)*dir*qty*2,net=(n('exit')-entry)*dir*qty*2-n('fee');
+  const open=!!find('.switch button:first-child.on'),dir=find('.side button.on:first-child')?1:-1,qty=n('qty'),entry=n('entry'),risk=(entry-n('sl'))*dir*qty*2,net=(n('exit')-entry)*dir*qty*2-n('fee');
   const valid=entry>0&&qty>0&&Number.isInteger(qty),closed=!open&&n('exit')>0&&valid&&isFinite(net);
+  time.sync(closed);
   root.querySelectorAll('.closing').forEach(el=>el.hidden=open);
   if(find('.switch'))find('.primary').textContent=open?'记录持仓':'保存平仓';
   if(find('.net')){find('.net').textContent=closed?usd(net):'—';find('.net').className='net '+(net>=0?'gain':'drop')}
   if(find('.risk')){
     const ok=valid&&n('sl')>0&&risk>0;
     find('.risk').textContent=ok?usd(risk):'—';
-    find('.target').textContent=ok&&target>0&&n('tp')>0?(target/risk).toFixed(2)+'R':'—';
     find('.real').textContent=ok&&closed?(net/risk).toFixed(2)+'R':'—';find('.real').className='real '+(net>=0?'gain':'drop')
   }
   find('.status').textContent='';
@@ -94,8 +98,13 @@ $$('section').forEach(root=>{
  root.oninput=update;
  root.querySelectorAll('.side button,.switch button').forEach(b=>b.onclick=()=>{b.parentNode.querySelector('.on').classList.remove('on');b.classList.add('on');update()});
  find('.be').onclick=()=>{field('exit').value=field('entry').value;update()};
- find('.reset').onclick=()=>{root.querySelectorAll('input,textarea').forEach(el=>el.value=el.defaultValue);root.querySelectorAll('select').forEach(el=>el.selectedIndex=0);find('.side button').click();find('.switch button')?.click();root.querySelectorAll('details').forEach(el=>el.open=false);update()};
- find('.primary').onclick=()=>find('.status').textContent='样稿试填完成，未写入交易日志';
+ find('.reset').onclick=()=>{root.querySelectorAll('input,textarea').forEach(el=>el.value=el.defaultValue);root.querySelectorAll('select').forEach(el=>el.selectedIndex=0);find('.side button').click();find('.switch button')?.click();root.querySelectorAll('details').forEach(el=>el.open=false);time.reset();update()};
+ find('.primary').onclick=()=>{
+  const {entryDate,exitDate}=time.read();
+  const s=TBClock.session(entryDate);
+  find('.status').textContent=!s||!exitDate||Date.parse(exitDate)<Date.parse(entryDate)?'请核对入场与出场时间':
+   '北京时间 '+TBClock.wall(entryDate).replace('T',' ')+' · '+TBClock.label(s.key,cn=>cn)+' · 仅试填';
+ };
  find('.pic').onclick=()=>find('.status').textContent='样稿不读取相册，正式版保留原图上传';
  update()
 });
