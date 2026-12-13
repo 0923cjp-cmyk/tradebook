@@ -1858,7 +1858,7 @@
 .strat-stat-value {font-size:13px;font-weight:600;color:var(--text-0);font-family:'JetBrains Mono',monospace;}
 </style>
 <link rel="stylesheet" href="journal.css?v=jp2">
-<link rel="stylesheet" href="glass.css?v=3">
+<link rel="stylesheet" href="glass.css?v=4">
 </head>
 <body>
 
@@ -3385,6 +3385,14 @@
   </div>
 </dialog>
 
+<dialog class="sheet" id="plan-sheet" aria-labelledby="plan-title">
+  <div class="modal-header"><h2 id="plan-title"></h2><button id="plan-close" class="plain" aria-label="关闭"><svg class="ico"><use href="#ic-X"/></svg></button></div>
+  <div class="plan-find"><input class="filter-input" type="search" id="plan-search" aria-label="搜索交易"><button id="plan-all" class="btn btn-sm"></button></div>
+  <p id="plan-note"></p>
+  <div id="plan-items"></div>
+  <div id="plan-foot"><p id="plan-error" role="alert"></p><button id="plan-apply" class="btn primary"></button></div>
+</dialog>
+<script src="marks.js"></script>
 <script src="plot.js"></script>
 <script src="vendor/fflate.min.js"></script>
 <script src="vault.js?v=3"></script>
@@ -3454,12 +3462,7 @@
   };
 
   // ================================================================
-  // Symbol logos — TradingView editorial style
-  // Forex = two overlapping real-flag circles (flagcdn PNG, no hotlink protection).
-  // Crypto / Stock / Futures / Commodity = flat brand-colored badge with letter/symbol.
-  // ================================================================
-
-  // Currency code -> ISO2 country code for flagcdn
+  // Bundled SVG marks for instruments and issuers
   const CCY_TO_ISO2 = {
     USD: 'us', EUR: 'eu', GBP: 'gb', JPY: 'jp', CHF: 'ch',
     AUD: 'au', NZD: 'nz', CAD: 'ca', CNY: 'cn', CNH: 'cn',
@@ -3468,98 +3471,21 @@
     NOK: 'no', DKK: 'dk', PLN: 'pl',
   };
 
-  // Flat flag-circle (22px default). Uses flagcdn.com — no referrer checks,
-  // works reliably on both light and dark bg, @2x retina via srcset.
-  function flagCircle(ccy, size) {
-    const iso = CCY_TO_ISO2[ccy];
-    if (!iso) {
-      // fallback: initials
-      return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:#E2E8F0;color:#64748B;font-size:${Math.round(size*0.38)}px;font-weight:600;font-family:system-ui,sans-serif;box-shadow:inset 0 0 0 0.5px rgba(15,23,42,0.08);">${escapeHtml(ccy.slice(0,2))}</span>`;
-    }
-    return `<img src="https://flagcdn.com/w40/${iso}.png" srcset="https://flagcdn.com/w80/${iso}.png 2x" alt="${ccy}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;display:inline-block;box-shadow:inset 0 0 0 0.5px rgba(15,23,42,0.08), 0 0 0 0.5px rgba(15,23,42,0.06);" loading="lazy"/>`;
-  }
-
-  // Two overlapping flag circles for a forex pair
-  function forexPairIcon(base, quote, size) {
-    const offset = Math.round(size * 0.55);
-    const totalW = size + offset;
-    return `<span style="position:relative;display:inline-block;width:${totalW}px;height:${size}px;flex-shrink:0;vertical-align:middle;">
-      <span style="position:absolute;left:0;top:0;">${flagCircle(base, size)}</span>
-      <span style="position:absolute;left:${offset}px;top:0;box-shadow:0 0 0 1.5px var(--bg-1);border-radius:50%;">${flagCircle(quote, size)}</span>
-    </span>`;
-  }
-
-  // Brand badges — each: {bg, fg, mark, shape:'circle'|'square'}
-  const BRAND_BADGES = {
-    // Crypto
-    BTC:  { bg:'#F7931A', fg:'#fff', mark:'₿', shape:'circle', fontSize:0.58 },
-    ETH:  { bg:'#627EEA', fg:'#fff', mark:'Ξ', shape:'circle', fontSize:0.58 },
-    SOL:  { bg:'#000',    fg:'#14F195', mark:'S', shape:'circle', fontSize:0.52 },
-    XRP:  { bg:'#23292F', fg:'#fff', mark:'X', shape:'circle', fontSize:0.5 },
-    BNB:  { bg:'#F3BA2F', fg:'#fff', mark:'B', shape:'circle', fontSize:0.52 },
-    // Stocks (square w/ rounded corners like macOS app icons)
-    AAPL: { bg:'#000',    fg:'#fff', mark:'', shape:'square', fontSize:0.55 }, //  glyph
-    TSLA: { bg:'#CC0000', fg:'#fff', mark:'T', shape:'square', fontSize:0.55 },
-    NVDA: { bg:'#148fc8', fg:'#fff', mark:'N', shape:'square', fontSize:0.55 },
-    MSFT: { bg:'#F25022', fg:'#fff', mark:'M', shape:'square', fontSize:0.55 },
-    GOOGL:{ bg:'#fff',    fg:'#4285F4', mark:'G', shape:'square', fontSize:0.55, border:'#E2E8F0' },
-    AMZN: { bg:'#FF9900', fg:'#232F3E', mark:'a', shape:'square', fontSize:0.58 },
-    META: { bg:'#0668E1', fg:'#fff', mark:'f', shape:'square', fontSize:0.58 },
-    NFLX: { bg:'#000',    fg:'#E50914', mark:'N', shape:'square', fontSize:0.55 },
-    AMD:  { bg:'#000',    fg:'#ED1C24', mark:'A', shape:'square', fontSize:0.55 },
-    SPY:  { bg:'#1E2E5A', fg:'#fff', mark:'S', shape:'square', fontSize:0.55 },
-    QQQ:  { bg:'#00A859', fg:'#fff', mark:'Q', shape:'square', fontSize:0.55 },
-    // Futures — CME style pills
-    ES:   { bg:'#424785', fg:'#fff', mark:'ES', shape:'circle', fontSize:0.38 },
-    MES:  { bg:'#424785', fg:'#fff', mark:'ES', shape:'circle', fontSize:0.38 },
-    NQ:   { bg:'#148fc8', fg:'#fff', mark:'NQ', shape:'circle', fontSize:0.38 },
-    MNQ:  { bg:'#148fc8', fg:'#fff', mark:'NQ', shape:'circle', fontSize:0.38 },
-    YM:   { bg:'#004B87', fg:'#fff', mark:'YM', shape:'circle', fontSize:0.38 },
-    MYM:  { bg:'#004B87', fg:'#fff', mark:'YM', shape:'circle', fontSize:0.38 },
-    RTY:  { bg:'#F58220', fg:'#fff', mark:'RT', shape:'circle', fontSize:0.38 },
-    M2K:  { bg:'#F58220', fg:'#fff', mark:'RT', shape:'circle', fontSize:0.38 },
-    // Commodities
-    GC:   { bg:'#fce7ae', fg:'#7A5C00', mark:'Au', shape:'circle', fontSize:0.38 },
-    MGC:  { bg:'#fce7ae', fg:'#7A5C00', mark:'Au', shape:'circle', fontSize:0.38 },
-    SI:   { bg:'#C0C0C0', fg:'#333',    mark:'Ag', shape:'circle', fontSize:0.38 },
-    CL:   { bg:'#1A1A1A', fg:'#fff',    mark:'CL', shape:'circle', fontSize:0.38 },
-    MCL:  { bg:'#1A1A1A', fg:'#fff',    mark:'CL', shape:'circle', fontSize:0.38 },
-    NG:   { bg:'#4A90E2', fg:'#fff',    mark:'NG', shape:'circle', fontSize:0.38 },
-  };
-
-  function brandBadge(key, size) {
-    const b = BRAND_BADGES[key];
-    if (!b) {
-      return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:#E2E8F0;color:#64748B;font-size:${Math.round(size*0.38)}px;font-weight:600;font-family:system-ui,sans-serif;box-shadow:inset 0 0 0 0.5px rgba(15,23,42,0.08);flex-shrink:0;">${escapeHtml(key.slice(0,2))}</span>`;
-    }
-    const radius = b.shape === 'square' ? Math.round(size * 0.25) + 'px' : '50%';
-    const fontSize = Math.round(size * (b.fontSize || 0.5));
-    const border = b.border ? `box-shadow:inset 0 0 0 0.5px ${b.border};` : '';
-    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:${radius};background:${b.bg};color:${b.fg};font-size:${fontSize}px;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1;letter-spacing:-0.02em;flex-shrink:0;${border}">${b.mark}</span>`;
-  }
-
-  // Main entry used throughout the app
-  function symbolIcon(sym, size) {
-    size = size || 24;
-    if (!sym) return '';
-    const s = String(sym).toUpperCase().replace(/[\/\-\.\s]/g, '');
-
-    // 6-letter forex pair
-    if (s.length === 6 && CCY_TO_ISO2[s.slice(0, 3)] && CCY_TO_ISO2[s.slice(3, 6)]) {
-      return forexPairIcon(s.slice(0, 3), s.slice(3, 6), size);
-    }
-    // Crypto pair XXXUSD → show crypto badge (primary) + small USD flag overlay
-    if (s.length >= 6 && s.endsWith('USD')) {
-      const base = s.slice(0, s.length - 3);
-      if (BRAND_BADGES[base]) {
-        return brandBadge(base, size);
-      }
-    }
-    // Brand badge direct (stocks/futures)
-    if (BRAND_BADGES[s]) return brandBadge(s, size);
-
-    // Fallback
-    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:#E2E8F0;color:#64748B;font-size:${Math.round(size*0.38)}px;font-weight:600;font-family:system-ui,sans-serif;flex-shrink:0;">${escapeHtml(s.slice(0,Math.min(3,s.length)))}</span>`;
+  const smallContracts={MNQ:'NQ',MES:'ES',MYM:'YM',M2K:'RTY',MGC:'GC',MCL:'CL'};
+  function symbolIcon(sym,size=24){
+    const marks=window.tradeMarks||{};
+    const key=String(sym||'').toUpperCase().replace(/^[\w]+:/,'').replace(/[\/\-\.\s]/g,'');
+    const first=CCY_TO_ISO2[key.slice(0,3)],second=CCY_TO_ISO2[key.slice(3)];
+    const image=k=>`<img alt="" draggable="false" src="${marks[k]}">`;
+    const badge=(type,content)=>`<span class="asset-mark ${type}" style="--size:${size}px" aria-hidden="true">${content}</span>`;
+    if(first&&second&&marks[first]&&marks[second])return badge('fx-mark',image(first)+image(second));
+    const root=key.replace(/([FGHJKMNQUVXZ]\d{1,4}|\d+!)$/,'');
+    let base=CONTRACT_SPECS[root]?.asset==='futures'?root:key.replace(/(USDT|USDC|USD|EUR|BTC|PERP)$/,'')||key;
+    const micro=smallContracts[base];
+    const code=micro||({XAU:'GC',XAG:'SI',GOOG:'GOOGL',USOIL:'CL',NAS100:'NQ',US500:'ES',US30:'YM'})[base]||base;
+    if(!Object.hasOwn(marks,code))return badge('unknown-mark',icon('ChartCandlestick'));
+    const isIndex=['ES','YM','RTY'].includes(code);
+    return badge((PRESETS.stock.includes(code)?'stock-mark ':'')+(micro?'micro-mark ':'')+(isIndex?'index-mark':''),image(code)+(isIndex?image('us'):''));
   }
 
   // ================================================================
@@ -4016,12 +3942,17 @@
   }
   
   function closeStrategyModal() {
+    if(planBusy)return;
     $('strategy-modal').classList.remove('open');
     editingStrategyId = null;
   }
   
-  function saveStrategy() {
+  async function saveStrategy() {
+    if(planBusy)return;
     const name = $('s-name').value.trim();
+    if(strategies.some(s=>s.id!==editingStrategyId&&nameKey(s.name)===nameKey(name))){
+      showToast(loc('已有同名策略，请使用其他名称','Choose a unique strategy name'),'error');return;
+    }
     if (!name) { showToast(loc("请输入策略名称","Strategy name is required","請輸入策略名稱"), 'error'); return; }
     
     const data = {
@@ -4037,144 +3968,165 @@
       updatedAt: Date.now()
     };
     
-    if (editingStrategyId) {
-      const idx = strategies.findIndex(x => x.id === editingStrategyId);
-      if (idx >= 0) {
-        strategies[idx] = { ...strategies[idx], ...data };
-        showToast(loc("策略已更新","Strategy updated","策略已更新"), 'success');
-      }
-    } else {
-      data.id = 'st_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,8);
-      data.createdAt = Date.now();
-      strategies.push(data);
-      showToast('Strategy created', 'success');
-    }
-    
-    saveStrategies();
-    closeStrategyModal();
-    renderStrategies();
-    updateStrategyDropdown();
+    const original=strategies.find(s=>s.id===editingStrategyId);
+    if(editingStrategyId&&!original)return;
+    if(!original){data.id='st_'+uid();data.createdAt=Date.now()}
+    const nextPlans=original?strategies.map(s=>s===original?{...s,...data}:s):[...strategies,data];
+    const renamed=original&&original.name!==name;
+    const nextTrades=renamed?trades.map(t=>resolvePlan(t)===original?{...t,strategyId:original.id,strategy:name}:t):null;
+    const modal=$('strategy-modal');
+    try{
+      planBusy=true;modal.inert=true;
+      await commitPlan(nextTrades,nextPlans);
+      if(renamed&&conditions.strategy===original.name)conditions.strategy=name;
+      planBusy=false;closeStrategyModal();
+      showToast(loc('策略已保存','Strategy saved'),'success');
+    }catch(e){showToast(e.message,'error')}
+    finally{planBusy=false;modal.inert=false}
   }
-  
-  function renderStrategies() {
-    const grid = $('strategies-grid');
-    if (!grid) return;
-    
-    if (strategies.length === 0) {
-      grid.innerHTML = `<div class="empty" style="grid-column:1/-1;padding:60px 20px;text-align:center;">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--text-3);"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        <h3 style="margin:12px 0 4px;color:var(--text-1);">${loc("暂无策略","No strategies yet","暫無策略")}</h3>
-        <p style="color:var(--text-3);font-size:13px;">${loc("点击新建策略，记录交易计划与执行规则","Create a strategy to record your trading rules","點選新增策略，記錄交易計劃與執行規則")}</p>
-      </div>`;
+  // A saved ID takes precedence. Resolve older name-only rows only when unambiguous.
+  const nameKey=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  function resolvePlan(tr){
+    const id=tr.strategyId||tr.strategy;
+    const found=id&&strategies.find(s=>s.id===id);
+    if(found)return found;
+    const key=nameKey(tr.strategy);
+    if(!key)return null;
+    const candidates=strategies.filter(s=>nameKey(s.name)===key);
+    return candidates.length===1?candidates[0]:null;
+  }
+  const planName=tr=>resolvePlan(tr)?.name||String(tr.strategy||'').trim();
+  let planBusy=false;
+  async function commitPlan(next,plans=null){
+    const owner=currentUser.uid,version=generation;
+    const valid=()=>currentUser.uid===owner&&version===generation&&!problems.size;
+    if(!demo)await enqueue(null,async()=>{
+      if(!valid())throw Error(loc('日志已变化，请重新核对','Journal changed. Review again.'));
+      await persist(next,owner,valid,plans);
+    });
+    if(!valid())throw Error(loc('记录已变化，请刷新核对','Journal changed. Please reload.'));
+    generation++;
+    if(next)trades=next;
+    if(plans)strategies=plans;
+    updateStrategyDropdown();
+    render();
+  }
+  function strategyLine(rows,id){
+    if(!rows.length)return '';
+    let net=0,min=0,max=0;
+    const points=[0];
+    for(const t of rows){net+=pnlOrZero(t);min=Math.min(min,net);max=Math.max(max,net);points.push(net)}
+    const y=v=>max===min?25:44-39*(v-min)/(max-min);
+    const path=points.map((v,i)=>(i?'L':'M')+(i*154/rows.length).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+    return `<svg viewBox="0 0 160 52" class="plan-line ${tone(net)}" role="img" aria-label="${loc('累计净盈亏','Cumulative P&L')}">
+      <defs><linearGradient id="area${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".3"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs>
+      <path d="M0 ${y(0)}H154" fill="none" stroke="currentColor" opacity=".35" stroke-dasharray="3 4"/>
+      <path d="${path} V51 H0Z" fill="url(#area${id})"/><path d="${path}" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linejoin="round"/>
+      <circle cx="154" cy="${y(net)}" r="3.3" fill="currentColor"/></svg>`;
+  }
+  function renderStrategies(){
+    const grid=$('strategies-grid');
+    const groups=new Map(strategies.map(s=>[s,[]]));
+    let loose=0;
+    for(const tr of trades){const s=resolvePlan(tr);if(s)groups.get(s).push(tr);else loose++}
+    if(!strategies.length){
+      grid.innerHTML=`<div class="empty">${icon('Layers3')} ${loc('新建策略后，可以关联已有交易。','Create a strategy to link existing trades.')}</div>`;
       return;
     }
-    
-    grid.innerHTML = strategies.map(s => {
-      // Compute stats from trades using this strategy (closed trades only)
-      const tradesWithStrat = trades.filter(t => t.strategy === s.name);
-      const closedTrades = tradesWithStrat.filter(t => isClosed(t));
-      const total = closedTrades.reduce((sum, t) => sum + pnlOrZero(t), 0);
-      const wins = closedTrades.filter(t => pnlOrZero(t) > 0).length;
-      const losses = closedTrades.filter(t => pnlOrZero(t) < 0).length;
-      const decidedTrades = closedTrades.length;
-      const winRate = decidedTrades > 0 ? (wins / decidedTrades * 100).toFixed(0) : '—';
-      // Extended metrics
-      const rValues = closedTrades.map(t => computeR(t)).filter(r => r !== null && isFinite(r));
-      const avgR = rValues.length > 0 ? (rValues.reduce((a,b) => a+b, 0) / rValues.length) : null;
-      const pnls = closedTrades.map(t => pnlOrZero(t));
-      const bestTrade = pnls.length > 0 ? Math.max(...pnls) : null;
-      const worstTrade = pnls.length > 0 ? Math.min(...pnls) : null;
-      // Profit factor
-      const sumWins = closedTrades.filter(t => pnlOrZero(t) > 0).reduce((sum,t) => sum + pnlOrZero(t), 0);
-      const sumLosses = closedTrades.filter(t => pnlOrZero(t) < 0).reduce((sum,t) => sum + pnlOrZero(t), 0);
-      const profitFactor = sumLosses < 0 ? (sumWins / Math.abs(sumLosses)) : (sumWins > 0 ? Infinity : null);
-
-      const hasData = closedTrades.length > 0;
-      const winRateColor = winRate === '—' ? 'var(--text-3)' : (winRate >= 50 ? 'var(--green)' : winRate >= 40 ? 'var(--yellow)' : 'var(--red)');
-      const netColor = total > 0 ? 'var(--green)' : total < 0 ? 'var(--red)' : 'var(--text-3)';
-      const avgRColor = avgR === null ? 'var(--text-3)' : (avgR >= 1 ? 'var(--green)' : avgR >= 0 ? 'var(--yellow)' : 'var(--red)');
-      const pfColor = profitFactor === null ? 'var(--text-3)' : (profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1 ? 'var(--yellow)' : 'var(--red)');
-      const openCount = tradesWithStrat.length - closedTrades.length;
-      const streaks = calcStreaks(closedTrades);
-
-      return `
-        <div class="strat-card" style="--strat-color:${s.color}">
-          <div class="strat-card-head">
-            <h3 class="strat-name">${escapeHtml(s.name)}</h3>
-            <div class="strat-actions">
-              <button data-saction="edit" data-sid="${s.id}" title="Edit">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              </button>
-              <button data-saction="delete" data-sid="${s.id}" title="Delete">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg>
-              </button>
-            </div>
-          </div>
-          <p class="strat-desc">${escapeHtml(s.description) || '<em style="color:var(--text-3)">No description</em>'}</p>
-          ${!hasData ? `
-          <div class="strat-empty">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><path d="M18 9l-5 5-3-3-4 4"/></svg>
-            <div>${tradesWithStrat.length === 0 ? loc('还没有使用此策略的交易','No tagged trades','暫無此策略的交易') : openCount + ' open trade' + (openCount>1?'s':'') + ' · no closed P&L yet'}</div>
-            <div class="strat-empty-hint">${loc('在交易表单中选择该策略即可查看统计','Select this strategy when logging a trade','在交易表單中選擇此策略即可查看統計')}</div>
-          </div>
-          ` : `
-          <div class="strat-stats-primary">
-            <div class="strat-stat-hero">
-              <div class="strat-stat-label">${loc("净盈亏","Net P&L","淨盈虧")}</div>
-              <div class="strat-stat-big" style="color:${netColor}">${fmtMoney(total, true, 0)}</div>
-            </div>
-            <div class="strat-stat-hero">
-              <div class="strat-stat-label">${loc("胜率","Win Rate","勝率")}</div>
-              <div class="strat-stat-big" style="color:${winRateColor}">${winRate}${winRate !== '—' ? '%' : ''}</div>
-              <div class="strat-stat-sub">${decidedTrades > 0 ? `${wins}W · ${losses}L` : '&nbsp;'}</div>
-            </div>
-          </div>
-          <div class="strat-stats-secondary">
-            <div class="strat-stat">
-              <div class="strat-stat-label">${loc("交易笔数","Trades","交易筆數")}</div>
-              <div class="strat-stat-value">${closedTrades.length}${openCount > 0 ? `<span style="font-size:10px;color:var(--text-3);"> +${openCount} open</span>` : ''}</div>
-            </div>
-            <div class="strat-stat">
-              <div class="strat-stat-label">${loc("平均 R","Avg R","平均 R")}</div>
-              <div class="strat-stat-value" style="color:${avgRColor}">${avgR === null ? '—' : (avgR >= 0 ? '+' : '') + avgR.toFixed(2) + 'R'}</div>
-            </div>
-            <div class="strat-stat">
-              <div class="strat-stat-label">${loc("盈利因子","Profit Factor","盈利因子")}</div>
-              <div class="strat-stat-value" style="color:${pfColor}">${profitFactor === null ? '—' : (profitFactor === Infinity ? '∞' : profitFactor.toFixed(2))}</div>
-            </div>
-            <div class="strat-stat">
-              <div class="strat-stat-label">${loc("最大盈利","Best","最大盈利")}</div>
-              <div class="strat-stat-value" style="color:${bestTrade !== null && bestTrade > 0 ? 'var(--green)' : 'var(--text-3)'}">${bestTrade === null ? '—' : fmtMoney(bestTrade, false, 0)}</div>
-            </div>
-            <div class="strat-stat">
-              <div class="strat-stat-label">${loc("最大亏损","Worst","最大虧損")}</div>
-              <div class="strat-stat-value" style="color:${worstTrade !== null && worstTrade < 0 ? 'var(--red)' : 'var(--text-3)'}">${worstTrade === null ? '—' : fmtMoney(worstTrade, false, 0)}</div>
-            </div>
-          </div>
-          <div class="strat-streak">
-            <div class="strat-streak-item">
-              <span class="strat-streak-dot" style="background:var(--green);"></span>
-              <span class="strat-streak-label">${loc("最多连赢","Max Win Streak","最多連贏")}</span>
-              <span class="strat-streak-val" style="color:var(--green);">${streaks.maxWin > 0 ? streaks.maxWin + 'W' : '—'}</span>
-            </div>
-            <div class="strat-streak-item">
-              <span class="strat-streak-dot" style="background:var(--red);"></span>
-              <span class="strat-streak-label">${loc("最多连亏","Max Loss Streak","最多連虧")}</span>
-              <span class="strat-streak-val" style="color:var(--red);">${streaks.maxLoss > 0 ? streaks.maxLoss + 'L' : '—'}</span>
-            </div>
-          </div>
-          `}
-        </div>
-      `;
+    grid.innerHTML=strategies.map((s,i)=>{
+      const rows=groups.get(s).sort(sortByTime),closed=rows.filter(isClosed),open=rows.length-closed.length;
+      const a=calcStats(closed),n=closed.length,k=escapeHtml(s.id);
+      const r=closed.some(tr=>computeR(tr)!==null),pf=a.wins||a.losses?ratio(a.profitFactor):'—';
+      const stats=[
+        [loc('胜率','Win rate','勝率'),n?a.winRate.toFixed(1)+'%':'—'],
+        [loc('盈利因子','Profit factor'),pf],
+        [loc('平均 R','Avg R'),r?fmtR(a.avgR):'—'],
+        [loc('单笔期望','Expectancy'),n?money(a.expectancy):'—'],
+        [loc('最大回撤','Drawdown'),n?fmtMoney(-a.maxDrawdown):'—'],
+        [loc('手续费','Fees'),n?fmtMoney(closed.reduce((v,t)=>v+Number(t.fee||0),0)):'—']
+      ];
+      const color=/^#[a-f0-9]{6}$/i.test(s.color)?s.color:'var(--accent)';
+      return `<article class="strat-card" style="--strat-color:${color}">
+        <div class="strat-card-head"><h3 class="strat-name">${escapeHtml(s.name)}</h3><div class="strat-actions">
+          <button data-saction="edit" data-sid="${k}" aria-label="${loc('编辑策略','Edit strategy')}">${icon('Pencil')}</button>
+          <button data-saction="delete" data-sid="${k}" aria-label="${loc('删除策略','Delete strategy')}">${icon('Trash2')}</button></div></div>
+        ${s.description?`<p class="strat-desc">${escapeHtml(s.description)}</p>`:''}
+        ${rows.length?`<div class="plan-total"><div><small>${loc('净盈亏','Net P&L','淨盈虧')}</small><strong class="${tone(a.total)}">${n?money(a.total):'—'}</strong></div>${strategyLine(closed,i)}</div>
+        <div class="plan-caption">${loc(`${n} 笔已平仓 · ${a.wins} 胜 ${a.losses} 负 ${a.breakeven} 平`,`${n} closed · ${a.wins} W / ${a.losses} L / ${a.breakeven} BE`)}${open?loc(' · 持仓 '+open,' · '+open+' open'):''}</div>
+        <div class="plan-stats">${stats.map(([label,v])=>`<div>${label}<b>${v}</b></div>`).join('')}</div>
+        ${n?`<details class="plan-more"><summary>${loc('单笔极值与连续表现','Extremes and streaks')}</summary>
+          <div>${loc('最大盈利','Best win')}<b>${a.wins?money(a.largestWin):'—'}</b></div><div>${loc('最大亏损','Worst loss')}<b>${a.losses?money(a.largestLoss):'—'}</b></div>
+          <div>${loc('最多连赢 / 连亏','Max wins / losses')}<b>${a.longestWinStreak} / ${a.longestLossStreak}</b></div></details>`:''}
+        <div class="plan-recent">${rows.slice(-2).reverse().map(compactRow).join('')}</div>`:
+        `<p class="plan-caption">${loose?loc('尚未关联 · 可从 '+countText(loose)+'待归类交易中选择','No linked trades · '+loose+' available'):loc('尚未关联交易','No linked trades')}</p>`}
+        <div class="plan-actions">${rows.length?`<button class="btn" data-saction="history" data-sid="${k}">${loc('交易明细','Trades','交易明細')} · ${rows.length} ${icon('ChevronRight')}</button>`:''}
+        ${loose?`<button class="btn" data-saction="assign" data-sid="${k}">${icon('Layers3')} ${loc('关联交易','Link trades','關聯交易')}</button>`:''}
+        ${!rows.length||!loose?`<button class="btn" data-saction="new" data-sid="${k}">${icon('Plus')} ${loc('记一笔','New trade','記一筆')}</button>`:''}</div>
+      </article>`;
     }).join('');
   }
-  
+  function planList(s,assign){
+    const dlg=$('plan-sheet'),list=$('plan-items'),search=$('plan-search'),save=$('plan-apply'),selected=new Set();
+    const available=trades.filter(t=>assign?!resolvePlan(t):resolvePlan(t)===s).sort(sortByTime).reverse();
+    let shown=[],version=generation;
+    const title=assign?loc('关联交易','Link trades'):loc('交易明细','Trade detail');
+    $('plan-title').textContent=s.name+' · '+title;
+    search.placeholder=loc('搜索品种、日期、原标签或笔记','Symbol, date, old tag or note');
+    search.value='';
+    $('plan-foot').hidden=!assign;
+    $('plan-all').hidden=!assign;
+    $('plan-error').textContent='';
+    $('plan-close').onclick=()=>dlg.close();
+    dlg.oncancel=e=>{if(planBusy)e.preventDefault()};
+    function count(){
+      save.textContent=loc('确认关联','Link selected')+' · '+selected.size;
+      save.disabled=!selected.size||planBusy;
+      $('plan-all').disabled=!shown.length||planBusy;
+      $('plan-all').textContent=shown.length&&shown.every(t=>selected.has(t.id))?loc('取消全选','Deselect'):loc('全选结果','Select results');
+      $('plan-note').textContent=assign?loc('仅列出未归类记录。确认后，所选交易的原标签将替换为「'+s.name+'」。','Only unlinked trades. Selected labels will be replaced by '+s.name+'.'):
+        countText(shown.length)+' · '+loc('已平仓净盈亏','Closed net P&L')+' '+money(totalOf(shown.filter(isClosed)));
+    }
+    function draw(){
+      const query=nameKey(search.value);
+      shown=available.filter(t=>nameKey([t.symbol,t.contract,t.account,fmtDate(when(t)),fmtDate(t.entryDate),t.strategy,t.notes].join(' ')).includes(query));
+      list.innerHTML=shown.map(t=>{
+        const net=computePnL(t),id=escapeHtml(t.id);
+        const content=`${symbolIcon(t.symbol,29)}<span><b>${escapeHtml(t.contract||t.symbol)} · ${sideText(t)} × ${escapeHtml(t.qty)}</b>
+         <small>${fmtDate(when(t))} ${escapeHtml(t.account||'')}</small>
+         <small>${escapeHtml(t.entry)} → ${isClosed(t)?escapeHtml(t.exit):'—'} ${assign&&t.strategy?' · '+escapeHtml(t.strategy):''}</small></span>
+         <span class="plan-pnl"><b class="${tone(net)}">${net===null?loc('持仓中','Open'):money(net)}</b><small>${computeR(t)===null?'—':fmtR(computeR(t))}</small></span>`;
+        return assign?`<label><input type="checkbox" value="${id}" ${selected.has(t.id)?'checked':''}>${content}</label>`:`<button data-trade="${id}">${content}${icon('ChevronRight')}</button>`;
+      }).join('')||`<p>${loc('没有匹配的交易','No matching trades')}</p>`;
+      count();
+    }
+    search.oninput=draw;
+    list.onchange=e=>{if(e.target.checked)selected.add(e.target.value);else selected.delete(e.target.value);count()};
+    list.onclick=e=>{if(e.target.closest('[data-trade]'))dlg.close()};
+    $('plan-all').onclick=()=>{
+      const action=shown.every(t=>selected.has(t.id))?'delete':'add';
+      shown.forEach(t=>selected[action](t.id));draw();
+    };
+    save.onclick=async()=>{
+      if(!selected.size||planBusy)return;
+      if(generation!==version){$('plan-error').textContent=loc('日志已变化，请重新打开','Journal changed. Reopen the list.');return}
+      const next=trades.map(t=>selected.has(t.id)?{...t,strategy:s.name,strategyId:s.id,updatedAt:new Date().toISOString()}:t);
+      try{
+        planBusy=true;dlg.inert=true;
+        await commitPlan(next,strategies);
+        dlg.close();showToast(loc('已关联 ','Linked ')+countText(selected.size),'success');
+      }catch(e){$('plan-error').textContent=e.message}
+      finally{dlg.inert=false;planBusy=false}
+    };
+    draw();dlg.showModal();list.scrollTop=0;
+  }
+
+
   // Update strategy dropdown in trade modal to use user-created strategies
   function updateStrategyDropdown() {
     const sel = $('f-strategy');
     if (!sel) return;
     const current = sel.value;
-    const userStrats = [...new Set([...strategies.map(s=>s.name), ...trades.map(t=>t.strategy).filter(Boolean)])];
+    const userStrats = [...new Set([...strategies.map(s=>s.name), ...trades.map(planName).filter(Boolean)])];
     if (userStrats.length === 0) {
       sel.innerHTML = '<option value="">'+loc("未指定，可在策略管理中新建","-- No strategies yet. Create in Strategy Manager --","未指定，可在策略管理中新建")+'</option>';
     } else {
@@ -4917,7 +4869,8 @@
   }
 
   // Overview, journal navigation and calendar share the same trade records.
-  const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const staging=location.hostname.endsWith('.tradebook-journal-d5n.pages.dev');
+  const demo = staging || new URLSearchParams(location.search).get('demo') === '1';
   const loc = (cn,en,tw=cn) => currentLang==='en' ? en : currentLang==='zh-TW' ? tw : cn;
   const icon = n => `<svg class="ico" aria-hidden="true"><use href="#ic-${n}"/></svg>`;
   const money = v => fmtMoney(v,v>0);
@@ -4948,7 +4901,7 @@
     return trades.filter(tr => {
       const date=keyOf(tr);
       return (range==='all' || (date>=from && date<=today)) &&
-        filters.every(k=>!conditions[k] || tr[k]===conditions[k]);
+        filters.every(k=>!conditions[k] || (k==='strategy'?planName(tr):tr[k])===conditions[k]);
     }).sort(sortByTime);
   }
   function daily(list) {
@@ -5157,9 +5110,9 @@
     if (currentView!=='analytics') return;
     const buckets=new Map();
     const palette=['#8061ee','#16b890','#e49a37','#ed657b','#54a6ff','#bf6ee3'];
-    for (const tr of getAnalyticsList().filter(t=>isClosed(t)&&t.strategy).sort(sortByTime)) {
-      if(!buckets.has(tr.strategy)) buckets.set(tr.strategy,[0]);
-      const a=buckets.get(tr.strategy);
+    for (const tr of getAnalyticsList().filter(t=>isClosed(t)&&planName(t)).sort(sortByTime)) {
+      if(!buckets.has(planName(tr))) buckets.set(planName(tr),[0]);
+      const a=buckets.get(planName(tr));
       a.push(a[a.length-1]+computePnL(tr));
     }
     const lines=[...buckets].map(([name,data],i)=>{
@@ -5184,7 +5137,7 @@
       for(const k of filters) {
         const el=$('by-'+k);
         if(k!=='side') {
-          const values=new Set(trades.map(tr=>tr[k]).filter(Boolean));
+          const values=new Set(trades.map(tr=>k==='strategy'?planName(tr):tr[k]).filter(Boolean));
           el.replaceChildren(new Option(loc('全部','All'),''),...[...values].sort().map(v=>new Option(v,v)));
         }
         el.value=conditions[k]||'';
@@ -5302,7 +5255,7 @@
       if (side && t.side !== side) return false;
       if (asset && t.asset !== asset) return false;
       if (search) {
-        const hay = ([t.symbol,t.contract,t.source,t.account].filter(Boolean).join(' ') + ' ' + (t.notes || '') + ' ' + (t.strategy || '')).toLowerCase();
+        const hay = ([t.symbol,t.contract,t.source,t.account].filter(Boolean).join(' ') + ' ' + (t.notes || '') + ' ' + planName(t)).toLowerCase();
         if (!hay.includes(search)) return false;
       }
       if (result) {
@@ -5356,7 +5309,7 @@
         <td class="mono" style="font-size:12px; color:var(--text-2);">${fmtDate(when(t))}</td>
         <td>
           <div style="display:flex;align-items:center;gap:10px;">
-            ${symbolIcon(t.symbol, 22)}
+            ${symbolIcon(t.symbol, 26)}
             <span class="symbol">${escapeHtml(t.symbol)}</span>
           </div>
         </td>
@@ -5685,10 +5638,11 @@
     const current = $('sym-dd-current');
     if (!menu || !current) return;
     const presets = PRESETS[asset] || [];
+    const names={AAPL:'Apple',TSLA:'Tesla',NVDA:'NVIDIA',MSFT:'Microsoft',GOOGL:'Alphabet',AMZN:'Amazon',META:'Meta',SPY:'SPDR S&P 500 ETF',QQQ:'Invesco QQQ',NFLX:'Netflix',AMD:'AMD',BTCUSD:'Bitcoin',ETHUSD:'Ethereum',SOLUSD:'Solana',XRPUSD:'XRP',BNBUSD:'BNB'};
     const items = presets.map(sym => {
       const spec = CONTRACT_SPECS[sym];
-      const label = spec ? spec.name : sym;
-      return { value: sym, logo: symbolIcon(sym, 22), label: sym, sub: spec && spec.name !== sym ? spec.name : '' };
+      const label = names[sym] || spec?.name || '';
+      return { value: sym, logo: symbolIcon(sym, 28), label: sym, sub: label.replaceAll('/','')!==sym ? label : '' };
     });
 
     menu.innerHTML = items.map(it => `
@@ -5714,7 +5668,7 @@
         current.innerHTML = `${it.logo}<span class="sym-label">${escapeHtml(it.label)}</span>${it.sub ? `<span class="sym-sub">${escapeHtml(it.sub)}</span>` : ''}`;
       } else {
         // Symbol isn't in preset list — probably custom value
-        current.innerHTML = `${symbolIcon(selectedValue, 22)}<span class="sym-label">${escapeHtml(selectedValue)}</span>`;
+        current.innerHTML = `${symbolIcon(selectedValue, 26)}<span class="sym-label">${escapeHtml(selectedValue)}</span>`;
       }
     }
 
@@ -5895,7 +5849,7 @@
       $('f-stop').value = t.stop ?? '';
       if ($('f-tp')) $('f-tp').value = t.tp ?? '';
       $('f-exit').value = (t.exit && Number(t.exit) > 0) ? t.exit : '';
-      $('f-strategy').value = t.strategy || '';
+      $('f-strategy').value = planName(t);
       window._tradeImages = Array.isArray(t.images) ? [...t.images] : [];
       renderImagePreviews();
       $('f-mood').value = t.mood ?? 3;
@@ -6187,7 +6141,7 @@
       exitDate: new Date(exitDate).toISOString(),
       qty: raw.qty, fee: raw.fee,
       entry: raw.entry, stop: raw.stop, tp: raw.tp, exit: raw.exit || 0,
-      strategy, mood, notes, images: window._tradeImages || [],
+      strategy, strategyId:strategies.find(s=>s.name===strategy)?.id||'', mood, notes, images: window._tradeImages || [],
       updatedAt: new Date().toISOString()
     };
 
@@ -6233,7 +6187,7 @@
     const fields=[
       [t('th.entry'),num(tr.entry)],[t('th.exit'),num(tr.exit)],[t('th.size'),num(tr.qty)],
       [t('th.stop'),num(tr.stop)],[loc('止盈','Target'),num(tr.tp)],[loc('手续费','Fees','手續費'),fmtMoney(+tr.fee||0)],
-      [loc('风险金额','Risk','風險金額'),risk?fmtMoney(risk):'—'],[loc('策略','Strategy'),tr.strategy||'—'],[loc('情绪','Mood','情緒'),mood[tr.mood]||'—']
+      [loc('风险金额','Risk','風險金額'),risk?fmtMoney(risk):'—'],[loc('策略','Strategy'),planName(tr)||'—'],[loc('情绪','Mood','情緒'),mood[tr.mood]||'—']
     ];
     if(tr.source)fields.push([loc('来源','Source','來源'),tr.source]);
     if(tr.account)fields.push([loc('账户','Account','帳戶'),tr.account]);
@@ -6642,6 +6596,10 @@
       if (!btn) return;
       const action = btn.dataset.saction;
       const id = btn.dataset.sid;
+      const plan=strategies.find(s=>s.id===id);
+      if(!plan||planBusy)return;
+      if(action==='history'||action==='assign')return planList(plan,action==='assign');
+      if(action==='new'){openTradeModal();$('f-strategy').value=plan.name;return}
       if (action === 'edit') openStrategyModal(id);
       else if (action === 'delete') {
         const s = strategies.find(x => x.id === id);
@@ -6836,6 +6794,7 @@
     wireOverview();
     if(demo) {
       $('demo-note').hidden=false;
+      if(staging)$('demo-note').querySelector('a').hidden=true;
       $('btn-sync').onclick=()=>showToast(loc('演示账户不连接交易平台','Broker sync is off in the demo','演示帳戶不連接交易平台'));
       $('btn-sample').hidden=true;
       $('learn-btn-settings')?.setAttribute('hidden','');
@@ -6854,6 +6813,14 @@
     applyLang();
     applyTheme(theme);
     if (trades.length)calDate=firstOf(keyOf([...trades].sort(sortByTime).pop()));
+    if(demo&&location.hash==='#strategies'){
+      for(const row of trades.slice(-6))row.strategy='';
+      navTo('strategies');
+    }
+    if(demo&&location.hash==='#symbols'){
+      openTradeModal();
+      openSymDropdown();
+    }
   }
   // ===== Econ Calendar (Finnhub) =====
   const FINNHUB_KEY_STORAGE = 'tb_finnhub_key';

@@ -2,7 +2,7 @@
 <html lang="zh-Hans" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>TradeBook · 新建交易方案对比</title><meta name="robots" content="noindex">
-<link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="glass.css?v=4">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:var(--sky);color:var(--text-0);font:14px var(--font);font-variant-numeric:tabular-nums}
@@ -49,7 +49,7 @@ textarea{height:65px;resize:vertical}.status{color:var(--accent-hover);font-size
  nav{display:flex;gap:5px;padding:4px;border-radius:24px;background:var(--well);margin-bottom:17px}nav button{flex:1;border-radius:20px;background:none;box-shadow:none;border:0;padding:10px 2px;font-size:13px}
  #samples{display:block}article:not(.on),h1{display:none}article>p{margin:0 4px 12px;font-size:12px}section{padding:16px}#theme{padding:8px 12px!important}
 }
-</style></head>
+.closing[hidden]{display:none!important}</style></head>
 <body><div id="ambient"><i></i><i></i><i></i></div><main>
 <header><div class="flex"><svg width="30" height="30" viewBox="0 0 40 40"><path fill="#9176ff" d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z"/><path fill="#744bfb" d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z"/></svg><strong>TradeBook</strong><small>新建交易</small></div><button id="theme">切换浅色</button></header>
 <nav><button>A 快记</button><button>B 开平仓</button><button>C 风险</button></nav>
@@ -62,7 +62,7 @@ const strategy='<label class="wide">策略<select><option>IVB</option><option>Sc
 const core=`<div class="ticket"><img src="${tradeMarks.NQ}">MNQ<small>Micro E-mini Nasdaq-100</small></div>
 <div class="row"><label>方向<div class="side"><button class="on">做多</button><button>做空</button></div></label>${inp('合约数量','qty',2)}</div>`;
 const entry=inp('入场价','entry',22000),exit=inp('出场价','exit',22075,true),protection=`<div class="row">${inp('止损价','sl',21962.5)}${inp('止盈价','tp',22075)}</div>`;
-const costs=`<div class="row">${inp('手续费 ($)','fee',0)}<label>日期<input type="date" value="2026-12-11"></label></div><div class="row"><label>入场时间<input type="time" value="22:32"></label><label>出场时间<input type="time" value="22:48"></label></div>`;
+const costs=`<div class="row">${inp('手续费 ($)','fee',0)}<label>日期<input type="date" value="2026-12-11"></label></div><div class="row"><label>入场时间<input type="time" value="22:32"></label><label class="closing">出场时间<input type="time" value="22:48"></label></div>`;
 const review='<details><summary>复盘 · 情绪、笔记与截图</summary><div class="row"><select aria-label="情绪"><option>平静</option><option>焦虑</option><option>兴奋</option></select><button class="pic">＋ 截图预览</button></div><textarea placeholder="这次执行符合计划吗？" style="margin-top:10px"></textarea></details>';
 const pnl='<div class="split strip"><small>净盈亏</small><strong class="net gain"></strong></div>';
 const versions=[
