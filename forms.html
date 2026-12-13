@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>TradeBook · 新建交易方案对比</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="glass.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--text-0);font:14px var(--font);font-variant-numeric:tabular-nums}
+main{width:min(100%,1260px);margin:auto;padding:28px 28px 40px}
+header,.flex,label,summary,footer,.side,.split,.ticket,.switch{display:flex;align-items:center;gap:10px}
+header,.split,summary,footer{justify-content:space-between}
+header{margin-bottom:26px}header strong{font-size:20px;letter-spacing:-.7px}header small{border-left:1px solid var(--rim);padding-left:13px;font-size:14px}
+small,label,summary,p{color:var(--text-1)}small{font-size:12px}
+button,input,select,textarea{min-width:0;font:inherit;color:inherit}
+button,select{cursor:pointer}button{font-weight:550}
+button,.frost,input,select,textarea,.ticket{border-radius:15px;background:var(--lens),var(--button);border:1px solid var(--rim);box-shadow:var(--bevel);padding:11px 12px}
+input,select,textarea{background:var(--well);box-shadow:inset 0 1px 3px #08132516;outline-color:var(--accent);width:100%;height:44px;font-size:16px}
+button:active{transform:scale(.97)}button:hover{background-color:var(--raised)}
+button#theme{border-radius:50px;padding:9px 15px;font-size:13px}
+nav{display:none}#samples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+h1{font-size:18px;margin:0;font-weight:620;display:flex;align-items:center;gap:10px}h1 span{display:grid;place-items:center;width:30px;height:30px;border-radius:11px;background:var(--lens),var(--accent-soft);color:var(--accent-hover);box-shadow:var(--bevel);font:700 15px Inter}
+article>p{margin:9px 0 17px;font-size:13px}
+article{min-width:0}section{border:1px solid var(--rim);padding:19px;background:linear-gradient(132deg,var(--edge),transparent 60%),var(--pane);border-radius:27px;box-shadow:var(--bevel),0 28px 56px -22px #1115263b;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+h2{font-size:18px;margin:0;color:var(--text-0)}.pill{font-size:11px;color:var(--accent-hover);background:var(--accent-soft);padding:5px 10px;border-radius:30px}
+.ticket{margin-top:16px;font-weight:650;padding:10px 13px}.ticket img{border-radius:50%;width:31px;height:31px}.ticket small{font-weight:450;margin-left:auto}.ticket svg{width:14px}
+label{font-size:12px;flex-direction:column;align-items:stretch;gap:6px;min-width:0}label>*{color:var(--text-0)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}.wide{display:block;margin-top:13px}.wide select{margin-top:6px}
+.side,.switch{background:var(--well);border-radius:30px;gap:3px;padding:4px;height:44px}
+.side button,.switch button{border:0;padding:7px 0;width:100%;font-size:13px;border-radius:22px;background:none;box-shadow:none;height:100%}
+.side button.on{background:var(--lens),var(--green-soft);color:var(--green-strong);box-shadow:var(--bevel)}
+.side button.on+button{color:var(--text-2)}.side button.on:last-child{background:var(--lens),var(--red-soft);color:var(--red-strong)}
+.switch{margin-top:14px}.switch .on,nav button.on{background:var(--lens),var(--raised);box-shadow:var(--bevel);color:var(--accent-hover)}
+.half{position:relative}.half input{padding-right:43px}.half button{position:absolute;right:4px;top:7px;padding:5px 6px;color:var(--accent-hover);font-size:11px;border-radius:10px}
+details{border-top:1px solid var(--rim);margin-top:15px}details+details{margin-top:0}
+summary{font-size:13px;cursor:pointer;list-style:none;padding:14px 2px}summary::-webkit-details-marker{display:none}summary:after{content:"＋";font-size:17px;color:var(--accent)}details[open] summary:after{content:"−"}details[open]{padding-bottom:14px}
+details .row:first-of-type{margin-top:0}.strip{background:linear-gradient(125deg,#14be9616,#7a6aff12);padding:14px;border-radius:17px;margin-top:16px}.strip strong{font-size:19px;letter-spacing:-.6px}
+footer{border-top:1px solid var(--rim);padding-top:15px}footer button{border-radius:30px;flex:1;padding-block:13px}
+.primary{background:linear-gradient(155deg,#a291ff,#7150e9 60%,#7552e5);box-shadow:inset 0 1px 1px #fff9,0 6px 15px #5941d232;flex:2;color:white}
+.price-route{padding-left:18px;border-left:1px dashed var(--border-strong);margin:16px 0 0 5px;display:grid;gap:13px}
+.price-route label{position:relative;display:grid;grid-template-columns:minmax(67px,1fr) 1.8fr;align-items:center;font-size:13px}
+.price-route label:before{content:"";position:absolute;left:-23px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.price-route label:last-child:before{background:var(--mint);box-shadow:0 0 0 4px var(--green-soft)}
+.plan{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:15px;background:var(--well);border-radius:16px;padding:13px 0}
+.plan div+div{border-left:1px solid var(--rim)}.plan strong{display:block;margin-top:4px;font-size:17px}.gain{color:var(--green-strong)}
+textarea{height:65px;resize:vertical}.status{color:var(--accent-hover);font-size:12px;text-align:center;margin-top:10px}.status:empty{display:none}
+.sr{margin-top:18px;text-align:center;font-size:12px;color:var(--text-2)}
+@media(max-width:980px){
+ main{max-width:500px;padding:16px 13px 34px}header{margin-bottom:15px}header strong{font-size:17px}header small{font-size:12px}
+ nav{display:flex;gap:5px;padding:4px;border-radius:24px;background:var(--well);margin-bottom:17px}nav button{flex:1;border-radius:20px;background:none;box-shadow:none;border:0;padding:10px 2px;font-size:13px}
+ #samples{display:block}article:not(.on),h1{display:none}article>p{margin:0 4px 12px;font-size:12px}section{padding:16px}#theme{padding:8px 12px!important}
+}
+</style></head>
+<body><div id="ambient"><i></i><i></i><i></i></div><main>
+<header><div class="flex"><svg width="30" height="30" viewBox="0 0 40 40"><path fill="#9176ff" d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z"/><path fill="#744bfb" d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z"/></svg><strong>TradeBook</strong><small>新建交易</small></div><button id="theme">切换浅色</button></header>
+<nav><button>A 快记</button><button>B 开平仓</button><button>C 风险</button></nav>
+<div id="samples"></div><p class="sr">交互样稿 · 示例使用 MNQ，每点 $2 · 仅供试填，不连接账户或保存数据</p>
+</main><script src="marks.js"></script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const inp=(text,id,value,be=false)=>`<label>${text}<span class="${be?'half':''}"><input aria-label="${text}" inputmode="decimal" data-key="${id}" value="${value}" placeholder="${id==='exit'?'持仓留空':'选填'}">${be?'<button class="be">保本</button>':''}</span></label>`;
+const strategy='<label class="wide">策略<select><option>IVB</option><option>Scalping</option><option>未指定</option></select></label>';
+const core=`<div class="ticket"><img src="${tradeMarks.NQ}">MNQ<small>Micro E-mini Nasdaq-100</small></div>
+<div class="row"><label>方向<div class="side"><button class="on">做多</button><button>做空</button></div></label>${inp('合约数量','qty',2)}</div>`;
+const entry=inp('入场价','entry',22000),exit=inp('出场价','exit',22075,true),protection=`<div class="row">${inp('止损价','sl',21962.5)}${inp('止盈价','tp',22075)}</div>`;
+const costs=`<div class="row">${inp('手续费 ($)','fee',0)}<label>日期<input type="date" value="2026-12-11"></label></div><div class="row"><label>入场时间<input type="time" value="22:32"></label><label>出场时间<input type="time" value="22:48"></label></div>`;
+const review='<details><summary>复盘 · 情绪、笔记与截图</summary><div class="row"><select aria-label="情绪"><option>平静</option><option>焦虑</option><option>兴奋</option></select><button class="pic">＋ 截图预览</button></div><textarea placeholder="这次执行符合计划吗？" style="margin-top:10px"></textarea></details>';
+const pnl='<div class="split strip"><small>净盈亏</small><strong class="net gain"></strong></div>';
+const versions=[
+ ['单页快记','常用字段一屏填完，出场留空即为持仓。',core+'<div class="row">'+entry+exit+'</div>'+strategy+pnl+'<details><summary>风险、时间与费用</summary>'+protection+costs+'</details>'],
+ ['开仓 / 平仓','盘中先记入场，平仓后再补结果。','<div class="switch"><button class="on">持仓中</button><button>已平仓</button></div>'+core+'<div class="price-route">'+entry+'<div class="closing" hidden>'+exit+'</div></div>'+protection+strategy+'<div class="closing" hidden>'+pnl+'</div><details><summary>时间与费用</summary>'+costs+'</details>'],
+ ['风险优先','适合固定风险交易，实时核算计划与实际 R。',core+'<div class="row">'+entry+exit+'</div>'+protection+'<div class="plan"><div><small>初始风险</small><strong class="risk drop"></strong></div><div><small>计划盈亏比</small><strong class="target"></strong></div><div><small>实际 R</small><strong class="real gain"></strong></div></div>'+strategy+'<details><summary>时间与费用</summary>'+costs+'</details>']
+];
+$('#samples').innerHTML=versions.map(([title,subtitle,body],i)=>`<article><h1><span>${'ABC'[i]}</span>${title}</h1><p>${subtitle}</p><section><div class="split"><h2>新建交易</h2><small class="pill">期货</small></div>${body}${review}<footer><button class="reset">重置</button><button class="primary">${i===1?'记录持仓':'保存交易'}</button></footer><div class="status" role="status"></div></section></article>`).join('');
+function select(i){$$('nav button').forEach((el,j)=>el.classList.toggle('on',i===j));$$('article').forEach((el,j)=>el.classList.toggle('on',i===j))}
+$$('nav button').forEach((b,i)=>b.onclick=()=>select(i));select(Math.max(0,'ABC'.indexOf(location.hash.slice(1))));
+$('#theme').onclick=()=>{let dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';$('#theme').textContent=dark?'切换浅色':'切换深色'};
+$$('section').forEach(root=>{
+ const find=s=>root.querySelector(s),field=k=>find('[data-key="'+k+'"]'),n=k=>+field(k).value;
+ const usd=x=>x.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:0});
+ function update(){
+  const open=!!find('.switch button:first-child.on'),dir=find('.side button.on:first-child')?1:-1,qty=n('qty'),entry=n('entry'),risk=(entry-n('sl'))*dir*qty*2,target=(n('tp')-entry)*dir*qty*2,net=(n('exit')-entry)*dir*qty*2-n('fee');
+  const valid=entry>0&&qty>0&&Number.isInteger(qty),closed=!open&&n('exit')>0&&valid&&isFinite(net);
+  root.querySelectorAll('.closing').forEach(el=>el.hidden=open);
+  if(find('.switch'))find('.primary').textContent=open?'记录持仓':'保存平仓';
+  if(find('.net')){find('.net').textContent=closed?usd(net):'—';find('.net').className='net '+(net>=0?'gain':'drop')}
+  if(find('.risk')){
+    const ok=valid&&n('sl')>0&&risk>0;
+    find('.risk').textContent=ok?usd(risk):'—';
+    find('.target').textContent=ok&&target>0&&n('tp')>0?(target/risk).toFixed(2)+'R':'—';
+    find('.real').textContent=ok&&closed?(net/risk).toFixed(2)+'R':'—';find('.real').className='real '+(net>=0?'gain':'drop')
+  }
+  find('.status').textContent='';
+ }
+ root.oninput=update;
+ root.querySelectorAll('.side button,.switch button').forEach(b=>b.onclick=()=>{b.parentNode.querySelector('.on').classList.remove('on');b.classList.add('on');update()});
+ find('.be').onclick=()=>{field('exit').value=field('entry').value;update()};
+ find('.reset').onclick=()=>{root.querySelectorAll('input,textarea').forEach(el=>el.value=el.defaultValue);root.querySelectorAll('select').forEach(el=>el.selectedIndex=0);find('.side button').click();find('.switch button')?.click();root.querySelectorAll('details').forEach(el=>el.open=false);update()};
+ find('.primary').onclick=()=>find('.status').textContent='样稿试填完成，未写入交易日志';
+ find('.pic').onclick=()=>find('.status').textContent='样稿不读取相册，正式版保留原图上传';
+ update()
+});
+</script></body></html>

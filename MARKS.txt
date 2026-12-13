@@ -1,0 +1,50 @@
+Instrument artwork via TradingView. Brand marks belong to their respective owners. Index, commodity and issuer identifiers do not imply endorsement.
+AAPL  https://s3-symbol-logo.tradingview.com/apple.svg
+TSLA  https://s3-symbol-logo.tradingview.com/tesla.svg
+NVDA  https://s3-symbol-logo.tradingview.com/nvidia.svg
+MSFT  https://s3-symbol-logo.tradingview.com/microsoft.svg
+GOOGL  https://s3-symbol-logo.tradingview.com/alphabet.svg
+AMZN  https://s3-symbol-logo.tradingview.com/amazon.svg
+META  https://s3-symbol-logo.tradingview.com/meta-platforms.svg
+SPY  https://s3-symbol-logo.tradingview.com/state-street.svg
+QQQ  https://s3-symbol-logo.tradingview.com/invesco.svg
+NFLX  https://s3-symbol-logo.tradingview.com/netflix.svg
+AMD  https://s3-symbol-logo.tradingview.com/advanced-micro-devices.svg
+NQ  https://s3-symbol-logo.tradingview.com/nasdaq.svg
+ES  https://s3-symbol-logo.tradingview.com/indices/s-and-p-500.svg
+YM  https://s3-symbol-logo.tradingview.com/indices/dow-30.svg
+RTY  https://s3-symbol-logo.tradingview.com/indices/russell-2000.svg
+GC  https://s3-symbol-logo.tradingview.com/metal/gold.svg
+SI  https://s3-symbol-logo.tradingview.com/metal/silver.svg
+CL  https://s3-symbol-logo.tradingview.com/crude-oil.svg
+NG  https://s3-symbol-logo.tradingview.com/natural-gas.svg
+BTC  https://s3-symbol-logo.tradingview.com/crypto/XTVCBTC.svg
+ETH  https://s3-symbol-logo.tradingview.com/crypto/XTVCETH.svg
+SOL  https://s3-symbol-logo.tradingview.com/crypto/XTVCSOL.svg
+XRP  https://s3-symbol-logo.tradingview.com/crypto/XTVCXRP.svg
+BNB  https://s3-symbol-logo.tradingview.com/crypto/XTVCBNB.svg
+ADA  https://s3-symbol-logo.tradingview.com/crypto/XTVCADA.svg
+DOGE  https://s3-symbol-logo.tradingview.com/crypto/XTVCDOGE.svg
+
+Flags from https://github.com/lipis/flag-icons
+The MIT License (MIT)
+
+Copyright (c) 2013 Panayiotis Lipiridis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
