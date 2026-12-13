@@ -249,7 +249,6 @@ body:has(.modal-backdrop.open,dialog[open]){overflow:hidden}
 .sheet-foot,.pref-row,.rule,.day-summary{justify-content:space-between}
 [data-sheet=settings]>button{display:flex;width:100%;text-align:left;gap:12px;align-items:center;padding:12px 9px;font-size:14px;border-radius:9px}
 .pref-row{padding:5px 7px 15px;border-bottom:1px solid var(--border);margin-bottom:7px}
-#btn-clear{color:var(--red);margin-top:8px}
 .rule,.day-summary{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border);font-size:14px}
 .rule b{font-size:17px;color:var(--accent)}
 .rule:last-child{border-bottom:0}

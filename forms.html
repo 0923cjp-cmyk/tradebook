@@ -2,7 +2,7 @@
 <html lang="zh-Hans" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>TradeBook · 新建交易方案对比</title><meta name="robots" content="noindex">
-<link rel="stylesheet" href="journal.css"><link rel="stylesheet" href="glass.css?v=4">
+<link rel="stylesheet" href="journal.css?v=jp5"><link rel="stylesheet" href="glass.css?v=jp5">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:var(--sky);color:var(--text-0);font:14px var(--font);font-variant-numeric:tabular-nums}
@@ -49,12 +49,12 @@ textarea{height:65px;resize:vertical}.status{color:var(--accent-hover);font-size
  nav{display:flex;gap:5px;padding:4px;border-radius:24px;background:var(--well);margin-bottom:17px}nav button{flex:1;border-radius:20px;background:none;box-shadow:none;border:0;padding:10px 2px;font-size:13px}
  #samples{display:block}article:not(.on),h1{display:none}article>p{margin:0 4px 12px;font-size:12px}section{padding:16px}#theme{padding:8px 12px!important}
 }
-.closing[hidden]{display:none!important}</style><link rel="stylesheet" href="ticket.css?v=1"></head>
+.closing[hidden]{display:none!important}</style><link rel="stylesheet" href="ticket.css?v=jp5"></head>
 <body><div id="ambient"><i></i><i></i><i></i></div><main>
 <header><div class="flex"><svg width="30" height="30" viewBox="0 0 40 40"><path fill="#9176ff" d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z"/><path fill="#744bfb" d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z"/></svg><strong>TradeBook</strong><small>新建交易</small></div><button id="theme">切换浅色</button></header>
 <nav><button>A 快记</button><button>B 开平仓</button><button>C 风险</button></nav>
 <div id="samples"></div><p class="sr">交互样稿 · 示例使用 MNQ，每点 $2 · 仅供试填，不连接账户或保存数据</p>
-</main><script src="session-clock.js?v=1"></script><script src="marks.js"></script>
+</main><script src="session-clock.js?v=jp5"></script><script src="marks.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const inp=(text,id,value,be=false)=>`<label>${text}<span class="${be?'half':''}"><input aria-label="${text}" inputmode="decimal" data-key="${id}" value="${value}" placeholder="${id==='exit'?'持仓留空':'选填'}">${be?'<button class="be">保本</button>':''}</span></label>`;

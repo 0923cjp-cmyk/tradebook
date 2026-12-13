@@ -1335,7 +1335,7 @@
   .session-head {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     margin-bottom: 12px;
   }
   .session-name {
@@ -1355,12 +1355,8 @@
     font-weight: 600;
     letter-spacing: 0.5px;
   }
-  .session-time {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    color: var(--text-3);
-    margin-top: 2px;
-  }
+  .session-zone {display:flex;align-items:center;gap:5px}
+  .session-zone .ico {width:14px;height:14px}
   .session-pct {
     font-size: 10px;
     padding: 3px 8px;
@@ -1857,9 +1853,9 @@
 .strat-stat-label {font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:3px;font-weight:600;}
 .strat-stat-value {font-size:13px;font-weight:600;color:var(--text-0);font-family:'JetBrains Mono',monospace;}
 </style>
-<link rel="stylesheet" href="journal.css?v=jp2">
-<link rel="stylesheet" href="glass.css?v=4">
-<link rel="stylesheet" href="ticket.css?v=1">
+<link rel="stylesheet" href="journal.css?v=jp5">
+<link rel="stylesheet" href="glass.css?v=jp5">
+<link rel="stylesheet" href="ticket.css?v=jp5">
 </head>
 <body>
 
@@ -2733,7 +2729,7 @@
       <div class="panel">
         <div class="panel-header">
           <div class="panel-title"><span data-label="交易时段|Session Performance|交易時段">Session Performance</span></div>
-          <div class="session-sub"><span data-label="按入场时刻 · 北京时间 · 随美国夏冬令切换|Entry time · Beijing · US seasonal clock|按入場時刻 · 北京時間 · 隨美國夏冬令切換">By trading session · broken down by symbol</span></div>
+          <div class="session-sub session-zone"><svg class="ico" aria-hidden="true"><use href="#ic-Clock3"/></svg><span data-label="北京时间|Beijing time|北京時間">北京时间</span></div>
         </div>
         <div class="session-grid" id="session-grid">
           <!-- populated by JS -->
@@ -3238,10 +3234,8 @@
     </div>
     <button id="btn-import"><svg class="ico" aria-hidden="true"><use href="#ic-Upload"/></svg><span data-label="导入与恢复|Import & restore|匯入與還原"></span></button>
     <button id="btn-export"><svg class="ico" aria-hidden="true"><use href="#ic-Download"/></svg><span data-label="完整备份 · 含截图|Back up with screenshots|完整備份 · 含截圖"></span></button>
-    <button id="motion-toggle" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#ic-Sparkles"/></svg><span data-label="背景动态|Ambient motion|背景動態"></span><i aria-hidden="true"></i></button>
     <button id="btn-sample"><svg class="ico" aria-hidden="true"><use href="#ic-FlaskConical"/></svg><span data-label="打开独立演示账户|Open demo account|開啟獨立演示帳戶"></span></button>
     <button data-task="signout"><svg class="ico" aria-hidden="true"><use href="#ic-LogOut"/></svg><span data-label="退出账户|Sign out|登出帳戶"></span></button>
-    <button id="btn-clear"><svg class="ico" aria-hidden="true"><use href="#ic-Trash2"/></svg><span data-label="清空交易记录|Clear trade history|清空交易記錄"></span></button>
   </div>
   <div data-sheet="filter">
     <label><span data-i18n="th.symbol"></span><select class="form-select" id="by-symbol"></select></label>
@@ -3322,7 +3316,7 @@
   <div id="plan-items"></div>
   <div id="plan-foot"><p id="plan-error" role="alert"></p><button id="plan-apply" class="btn primary"></button></div>
 </dialog>
-<script src="session-clock.js?v=1"></script>
+<script src="session-clock.js?v=jp5"></script>
 <script src="marks.js"></script>
 <script src="plot.js"></script>
 <script src="vendor/fflate.min.js"></script>
@@ -3942,6 +3936,13 @@
       <path d="${path} V51 H0Z" fill="url(#area${id})"/><path d="${path}" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linejoin="round"/>
       <circle cx="154" cy="${y(net)}" r="3.3" fill="currentColor"/></svg>`;
   }
+  function streakStat(stats){
+    const run=stats.currentStreak;
+    if(!stats.count)return [loc('连续盈亏','Current streak','連續盈虧'),'—'];
+    if(!run)return [loc('最近一笔','Last trade','最近一筆'),loc('持平','Flat')];
+    const name=run>0?loc('当前连胜','Win streak','當前連勝'):loc('当前连亏','Loss streak','當前連虧');
+    return [name,countText(Math.abs(run)),tone(run)];
+  }
   function renderStrategies(){
     const grid=$('strategies-grid');
     const groups=new Map(strategies.map(s=>[s,[]]));
@@ -3961,7 +3962,7 @@
         [loc('平均 R','Avg R'),r?fmtR(a.avgR):'—'],
         [loc('单笔期望','Expectancy'),n?money(a.expectancy):'—'],
         [loc('最大回撤','Drawdown'),n?fmtMoney(-a.maxDrawdown):'—'],
-        [loc('手续费','Fees'),n?fmtMoney(closed.reduce((v,t)=>v+Number(t.fee||0),0)):'—']
+        streakStat(a)
       ];
       const color=/^#[a-f0-9]{6}$/i.test(s.color)?s.color:'var(--accent)';
       return `<article class="strat-card" style="--strat-color:${color}">
@@ -3971,10 +3972,11 @@
         ${s.description?`<p class="strat-desc">${escapeHtml(s.description)}</p>`:''}
         ${rows.length?`<div class="plan-total"><div><small>${loc('净盈亏','Net P&L','淨盈虧')}</small><strong class="${tone(a.total)}">${n?money(a.total):'—'}</strong></div>${strategyLine(closed,i)}</div>
         <div class="plan-caption">${loc(`${n} 笔已平仓 · ${a.wins} 胜 ${a.losses} 负 ${a.breakeven} 平`,`${n} closed · ${a.wins} W / ${a.losses} L / ${a.breakeven} BE`)}${open?loc(' · 持仓 '+open,' · '+open+' open'):''}</div>
-        <div class="plan-stats">${stats.map(([label,v])=>`<div>${label}<b>${v}</b></div>`).join('')}</div>
-        ${n?`<details class="plan-more"><summary>${loc('单笔极值与连续表现','Extremes and streaks')}</summary>
+        <div class="plan-stats">${stats.map(([label,v,style=''])=>`<div>${label}<b class="${style}">${v}</b></div>`).join('')}</div>
+        ${n?`<details class="plan-more"><summary>${loc('历史纪录','Performance records','歷史紀錄')}</summary>
           <div>${loc('最大盈利','Best win')}<b>${a.wins?money(a.largestWin):'—'}</b></div><div>${loc('最大亏损','Worst loss')}<b>${a.losses?money(a.largestLoss):'—'}</b></div>
-          <div>${loc('最多连赢 / 连亏','Max wins / losses')}<b>${a.longestWinStreak} / ${a.longestLossStreak}</b></div></details>`:''}
+          <div>${loc('最长连胜','Longest winning streak','最長連勝')}<b>${countText(a.longestWinStreak)}</b></div>
+          <div>${loc('最长连亏','Longest losing streak','最長連虧')}<b>${countText(a.longestLossStreak)}</b></div></details>`:''}
         <div class="plan-recent">${rows.slice(-2).reverse().map(compactRow).join('')}</div>`:
         `<p class="plan-caption">${loose?loc('尚未关联 · 可从 '+countText(loose)+'待归类交易中选择','No linked trades · '+loose+' available'):loc('尚未关联交易','No linked trades')}</p>`}
         <div class="plan-actions">${rows.length?`<button class="btn" data-saction="history" data-sid="${k}">${loc('交易明细','Trades','交易明細')} · ${rows.length} ${icon('ChevronRight')}</button>`:''}
@@ -4697,7 +4699,7 @@
         winRate: 0, avgWin: 0, avgLoss: 0, profitFactor: 0,
         largestWin: 0, largestLoss: 0, bestDay: 0, worstDay: 0,
         expectancy: 0, avgRR: 0, avgR: 0, sumR: 0,
-        longestWinStreak: 0, longestLossStreak: 0,
+        longestWinStreak: 0, longestLossStreak: 0, currentStreak: 0,
         tradingDays: 0, avgTradesPerDay: 0, maxDrawdown: 0
       };
     }
@@ -4769,7 +4771,7 @@
       winRate, avgWin, avgLoss, profitFactor,
       largestWin, largestLoss, bestDay, worstDay,
       expectancy, avgRR, avgR, sumR,
-      longestWinStreak, longestLossStreak,
+      longestWinStreak, longestLossStreak, currentStreak: curWinStreak-curLossStreak,
       tradingDays, avgTradesPerDay, maxDrawdown
     };
   }
@@ -5113,7 +5115,7 @@
       const btn=e.target.closest('button');
       if(!btn)return;
       const d=btn.dataset;
-      if(btn.closest('[data-sheet="settings"]') && btn.id!=='motion-toggle' && !btn.hasAttribute('data-lang-btn'))utility.close();
+      if(btn.closest('[data-sheet="settings"]') && !btn.hasAttribute('data-lang-btn'))utility.close();
       if(d.task==='signout')signOutUser();
       if(d.task==='add')openTradeModal();
       if(d.task==='import')$('btn-import').click();
@@ -5244,21 +5246,6 @@
       </tr>`;
     }).join('');
   }
-  // Compute max consecutive win/loss streaks for a list of closed trades.
-  // Returns { maxWin, maxLoss } — counts only.
-  function calcStreaks(tradeList) {
-    const list = tradeList.filter(t => isClosed(t))
-      .sort((a, b) => new Date(a.exitDate || a.entryDate) - new Date(b.exitDate || b.entryDate));
-    let maxWin = 0, maxLoss = 0, curWin = 0, curLoss = 0;
-    list.forEach(t => {
-      const p = pnlOrZero(t);
-      if (p > 0) { curWin++; curLoss = 0; if (curWin > maxWin) maxWin = curWin; }
-      else if (p < 0) { curLoss++; curWin = 0; if (curLoss > maxLoss) maxLoss = curLoss; }
-      else { curWin = 0; curLoss = 0; }
-    });
-    return { maxWin, maxLoss };
-  }
-
   function renderLongShort() {
     const body = $('longshort-body');
     if (!body) return;
@@ -5336,10 +5323,8 @@
     const grid = $('session-grid');
     if (!grid) return;
     const list = getAnalyticsList();
-    const summer=TBClock.schedule(true),winter=TBClock.schedule(false);
     const SESSIONS=TBClock.keys.map((key,i)=>({
-      key,name:TBClock.label(key,loc),color:['#ad7ef9','#299bfe','#14bd91'][i],
-      time:loc('夏令','DST')+' '+summer[i].range+'<br>'+loc('冬令','STD')+' '+winter[i].range
+      key,name:TBClock.label(key,loc),color:['#ad7ef9','#299bfe','#14bd91'][i]
     }));
     const outside=[];
 
@@ -5405,12 +5390,9 @@
 
       return `<div class="session-card ${isBest ? 'best' : ''}" style="--session-color:${s.color};">
         <div class="session-head">
-          <div>
-            <div class="session-name">
-              ${s.name}
-              ${isBest ? '<span class="session-badge">BEST</span>' : ''}
-            </div>
-            <div class="session-time">${s.time}</div>
+          <div class="session-name">
+            ${s.name}
+            ${isBest ? `<span class="session-badge">${loc('净利最高','Top net P&L','淨利最高')}</span>` : ''}
           </div>
           <span class="session-pct">${pctOfTotal >= 0 ? '+' : ''}${pctOfTotal}%</span>
         </div>
@@ -5439,7 +5421,7 @@
       { label: loc("平均盈利","Avg Win","平均盈利"), value: fmtMoney(stats.avgWin), color: 'var(--green)', sub: `${loc("最佳","Best")} ${fmtMoney(stats.largestWin)}` },
       { label: loc("平均亏损","Avg Loss","平均虧損"), value: fmtMoney(stats.avgLoss), color: 'var(--red)', sub: `${loc("最差","Worst")} ${fmtMoney(stats.largestLoss)}` },
       { label: loc("平均 R 倍数","Avg R Multiple","平均 R 倍數"), value: fmtR(stats.avgR), color: stats.avgR >= 0 ? 'var(--green)' : 'var(--red)', sub: `${loc("累计","Total","累計")} ${fmtR(stats.sumR)}` },
-      { label: loc("最大回撤","Max Drawdown","最大回撤"), value: fmtMoney(-stats.maxDrawdown), color: 'var(--red)', sub: `${loc('连赢','Wins','連贏')} ${stats.longestWinStreak} · ${loc('连亏','Losses','連虧')} ${stats.longestLossStreak}` }
+      { label: loc("最大回撤","Max Drawdown","最大回撤"), value: fmtMoney(-stats.maxDrawdown), color: 'var(--red)', sub: `${loc('最长连胜','Max win streak','最長連勝')} ${stats.longestWinStreak} · ${loc('最长连亏','Max loss streak','最長連虧')} ${stats.longestLossStreak}` }
     ];
     grid2.innerHTML = cards2.map(c => cardHtml(c)).join('');
   }
@@ -6297,29 +6279,7 @@
     });
     
     setupTransfers();
-    const motion=$('motion-toggle');
-    function setMotion(flag){
-      $('ambient').classList.toggle('paused',!flag);
-      motion.setAttribute('aria-pressed',String(flag));
-    }
-    try{setMotion(localStorage.getItem('tb_motion')!=='off')}catch{}
-    motion.onclick=()=>{
-      const flag=motion.getAttribute('aria-pressed')!=='true';
-      setMotion(flag);
-      try{if(!demo)localStorage.setItem('tb_motion',flag?'on':'off')}catch{}
-    };
     $('demo-link').onclick=()=>location.assign('?demo=1');
-    $('btn-clear').addEventListener('click', async () => {
-      if (trades.length === 0) { showToast(loc("暂无可清除的记录","No data to clear","暫無可清除的記錄"), 'info'); return; }
-      const ok = await confirmDialog(loc("清空交易记录","Clear All Data","清空交易記錄"), loc(`确定清空全部 ${trades.length} 笔交易？此操作无法撤销。`,`Delete all ${trades.length} trades? This cannot be undone.`,`確定清空全部 ${trades.length} 筆交易？無法撤銷。`));
-      if (ok) {
-        trades = [];
-        saveTrades();
-        render();
-        showToast(loc("已清空交易记录","All data cleared","已清空交易記錄"), 'success');
-      }
-    });
-
     // Image upload for trade screenshots
     const uploadBtn = $('btn-upload-image');
     const imgInput = $('f-images');

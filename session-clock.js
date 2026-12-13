@@ -59,7 +59,7 @@
       <svg class="clock-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
     <div class="clock-body">
-      <div class="clock-caption"><span>${loc('入场时段 · 北京时间','Entry session · Beijing','進場時段 · 北京時間')}</span><strong></strong></div>
+
       <div class="clock-ranges"></div>
       <label>${loc('入场时间','Entry time','進場時間')}<input id="${prefix}-entry-date" type="datetime-local" class="form-input"></label>
       <label hidden>${loc('出场时间','Exit time','出場時間')}<input id="${prefix}-exit-date" type="datetime-local" class="form-input"></label>
@@ -80,7 +80,6 @@
       time.textContent=wall(entryDate).slice(5).replace('T',' ').replace('-','/');
       badge.dataset.session=s?.key||'outside';
       badge.textContent=s?label(s.key,loc):'—';
-      find('.clock-caption strong').textContent=!s?'':s.dst?loc('美国夏令时','US daylight time','美國夏令時'):loc('美国冬令时','US standard time','美國冬令時');
       find('.clock-ranges').innerHTML=s?schedule(s.dst).map(o=>`<span class="${o.key===s.key?'current':''}">${label(o.key,loc)}<b>${o.range}</b></span>`).join(''):'';
     }
     function sync(isClosed) {

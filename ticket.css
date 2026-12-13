@@ -15,8 +15,6 @@
 [data-session="london"]{--dot:#36a2fb}
 [data-session="newyork"]{--dot:#11c196}
 .clock-body{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin-bottom:14px;padding:12px 11px 13px;background:var(--well);border-radius:17px}
-.clock-caption{display:flex;justify-content:space-between;gap:4px;align-items:center;flex-wrap:wrap}
-.clock-caption strong{color:var(--accent-hover);font-weight:550}
 .clock-ranges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;font-size:11px;text-align:center}
 .clock-ranges span{border-radius:11px;padding:7px 0;overflow-wrap:anywhere}
 .clock-ranges b{display:block;margin-top:3px;font-size:clamp(10px,2.75vw,11px);font-weight:550}
@@ -56,7 +54,6 @@
 #trade-modal .modal-footer .ghost{flex:1}
 #trade-form .form-error.show{margin:6px 0 12px}
 .session-grid .session-extra{grid-column:1/-1;font-size:12px;line-height:1.6;color:var(--text-1)}
-.session-card .session-time{font-variant-numeric:tabular-nums;line-height:1.6}
 @media(max-width:375px){
  .tb-clock>summary{font-size:12px;gap:5px}
  .tb-clock .session-label{padding:5px 8px}
