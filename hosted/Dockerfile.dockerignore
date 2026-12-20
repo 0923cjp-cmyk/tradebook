@@ -1,0 +1,12 @@
+*
+!index.html
+!sync/
+sync/*
+!sync/bridge.py
+!hosted/
+hosted/*
+!hosted/requirements.txt
+!hosted/engine.py
+!hosted/server.py
+!hosted/__init__.py
+!hosted/portal.html

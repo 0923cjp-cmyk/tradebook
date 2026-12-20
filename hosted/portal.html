@@ -1,0 +1,89 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>交易账户 · TradeBook</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f7fa;color:#161c35;margin:0;font:15px/1.65 system-ui,sans-serif}
+main{max-width:680px;margin:5vh auto;padding:0 18px}section{background:white;border:1px solid #e5e6ef;border-radius:20px;padding:24px;margin:16px 0}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:27px;letter-spacing:-1px;margin-bottom:4px}h2{font-size:18px;margin:0 0 10px}p,small{color:#606981}p{margin:4px 0 12px}
+label{display:block;margin:12px 0}input,select,button{font:inherit;color:inherit;border:1px solid #d9dfeb;border-radius:10px;padding:10px 13px;background:white;width:100%}
+input[type=checkbox]{width:auto;accent-color:#6448dc}button{cursor:pointer;width:auto;font-weight:600}button:disabled{opacity:.5}button.primary{background:#6046d9;color:white;width:100%;border:none}.row{padding:12px 0;border-top:1px solid #eceef4;overflow-wrap:anywhere}.row button{flex:none}#notice{color:#aa372d}small{display:block}header b{letter-spacing:-.6px;font-size:18px}
+</style>
+<main>
+<header><b>TradeBook</b><button id="exit">返回日志 ↗</button></header>
+<h1>交易账户</h1><p>连接后，服务器会定期读取成交。关闭浏览器后仍会继续同步。</p>
+<section><h2>已连接账户</h2><div id="links">正在读取…</div></section>
+<section id="setup" hidden><h2>添加账户</h2>
+<label>选择平台<select id="platform"><option value="rithmic">Rithmic</option><option value="tradovate">Tradovate</option></select></label>
+<form id="connect">
+<div id="rh"><label>交易系统<select id="system" required></select></label>
+<label>Rithmic 用户名<input id="user" autocomplete="username" required></label>
+<label>Rithmic 密码<input id="pass" type="password" autocomplete="current-password" required></label>
+<p>TradeBook 会在服务器加密保存登录凭据，用于断线重连。若凭据具备交易权限，泄露会带来交易风险。请优先使用只读凭据。</p></div>
+<div id="tv" hidden><label>账户环境<select id="env"><option value="demo">Demo · 模拟</option><option value="live">Live · 实盘</option></select></label><p>将前往 Tradovate 授权，TradeBook 加密保存访问令牌。</p></div>
+<label><input type="checkbox" id="consent" required> 同意 TradeBook 持续读取账户和成交、保存连接信息并更新我的日志。断开后删除保存的连接和凭据，已写入的日志会保留。</label>
+<button class="primary" id="go">登录并获取账户</button></form></section>
+<section id="pick" hidden><h2>选择要同步的账户</h2>
+<form id="link"><label>账户<select id="account" required></select></label>
+<label>空仓起点 · 本地时间，最近 24 小时<input id="start" type="datetime-local" required></label>
+<label>每手单边费用（美元，0 表示毛利）<input type="number" min="0" step="any" id="fee" required value="0"></label>
+<p>只记录已平仓部分，按先进先出配对。起点后手工录入的交易可能重复。请对照平台核实首次结果。</p>
+<label><input type="checkbox" id="flat" required> 已确认起点空仓，成交记录完整且没有重复手录</label>
+<button class="primary">开始自动同步</button></form></section>
+<div id="notice" role="alert"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function post(op,body={}){
+ const res=await fetch('/broker/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok)throw Error(res.status===401?'会话已过期，请返回日志重新进入。':'请检查输入、授权和重复连接，稍后再试。');
+ const data=await res.json();if(data.error)throw Error(data.error);return data
+}
+function fail(e){$('notice').textContent=e.message}
+function selectPlatform(){
+ const r=$('platform').value==='rithmic';
+ $('rh').hidden=!r;$('tv').hidden=r;
+ for(const id of ['system','user','pass'])$(id).disabled=!r;
+ $('pass').value='';$('consent').checked=false;
+ $('go').textContent=r?'登录并获取账户':'前往 Tradovate 授权';
+}
+$('platform').onchange=selectPlatform;
+async function refresh(only=false){
+ const d=await post('list');$('links').replaceChildren();
+ if(!d.links.length)$('links').textContent='暂无连接';
+ for(const l of d.links){
+  const row=document.createElement('div'),txt=document.createElement('div'),sub=document.createElement('small'),btn=document.createElement('button');
+  row.className='row';txt.textContent=l.source+' · '+l.account;
+  sub.textContent=l.status==='running'?'已检查 '+new Date(l.checked*1000).toLocaleString()+' · 已配对 '+l.count+' 条':l.status==='starting'?'正在连接…':'已暂停，请核对授权和成交记录';
+  btn.textContent='断开';btn.onclick=async()=>{if(confirm('停止同步并删除此连接的凭据？历史日志将保留。'))try{await post('disconnect',{id:l.id});await refresh(true)}catch(e){fail(e)}};
+  txt.append(sub);row.append(txt,btn);$('links').append(row)
+ }
+ if(only)return;
+ if(d.failed)$('notice').textContent='Tradovate 授权未完成，请确认应用权限和账户环境。';
+ const entries=Object.entries(d.accounts);
+ $('setup').hidden=!!entries.length;$('pick').hidden=!entries.length;
+ $('system').replaceChildren(...d.systems.filter(Boolean).map(s=>new Option(s,s)));
+ $('platform').options[0].disabled=!$('system').options.length;
+ $('platform').options[1].disabled=!d.tv;
+ const chosen=new URLSearchParams(location.search).get('platform');
+ if(chosen==='Tradovate' && d.tv)$('platform').value='tradovate';
+ if(chosen==='Rithmic' && $('system').options.length)$('platform').value='rithmic';
+ if(!$('system').options.length)$('platform').value='tradovate';
+ if(!d.tv)$('platform').value='rithmic';
+ $('go').disabled=!d.tv&&!$('system').options.length;
+ if($('go').disabled)$('notice').textContent='平台尚未配置，当前无法连接。';
+ selectPlatform();
+ $('account').replaceChildren(...entries.map(([k,v])=>new Option(k===v?k:v+' · '+k,k)));
+ const dt=new Date();dt.setHours(0,0,0,0);$('start').value=new Date(+dt-dt.getTimezoneOffset()*60000).toISOString().slice(0,16)
+}
+for(const id of ['connect','link'])$(id).onsubmit=async e=>{
+ e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;$('notice').textContent='';
+ try{
+  const op=id==='link'?'link':$('platform').value;
+  const body=op==='link'?{account:$('account').value,start:new Date($('start').value).toISOString(),fee:$('fee').value,flat:$('flat').checked}:op==='rithmic'?{system:$('system').value,user:$('user').value,password:$('pass').value}:{env:$('env').value};
+  $('pass').value='';const d=await post(op,{...body,consent:$('consent').checked});
+  if(d.redirect){location.assign(d.redirect);return}
+  $('flat').checked=false;await refresh()
+ }catch(e){fail(e)}finally{button.disabled=false}
+};
+$('exit').onclick=async()=>{try{await post('exit')}finally{location.assign('/')}};
+refresh().catch(fail);setInterval(()=>refresh(true).catch(fail),15000);
+</script></html>
