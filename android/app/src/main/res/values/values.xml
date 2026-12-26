@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name" translatable="false">TradeBook</string>
+    <string name="origin" translatable="false">https://tradebook-journal-d5n.pages.dev</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://tradebook-journal-d5n.pages.dev\"}}]</string>
+    <string name="entry">New trade</string>
+    <string name="calendar">P&amp;L calendar</string>
+    <string name="strategies">Strategies</string>
+    <string name="retry">Try again</string>
+    <string name="offline">Connect to the internet to open your journal.</string>
+    <string name="no_browser">Install or enable a browser such as Chrome, then try again.</string>
+    <style name="TradeBook" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/backdrop</item>
+        <item name="android:statusBarColor">#17182E</item>
+        <item name="android:navigationBarColor">#101121</item>
+        <item name="android:colorAccent">#A791FF</item>
+    </style>
+</resources>

@@ -6422,6 +6422,67 @@
     return [rows,strategies];
   }
 
+  // The installed Android app passes a fixed shortcut, never a user-supplied URL.
+  function initAndroid() {
+    const url=new URL(location.href);
+    if(url.searchParams.get('app')!=='android')return;
+    const view=url.searchParams.get('view');
+    if(view) {
+      url.searchParams.delete('view');
+      history.replaceState(history.state,'',url);
+    }
+    if(view==='calendar'||view==='strategies')navTo(view);
+    if(view==='entry')openTradeModal();
+
+    // System Back dismisses the top sheet first. Native dialogs handle Back themselves.
+    if(!window.CloseWatcher)return;
+    let watcher=null,dirty=false;
+    const ticket=$('trade-modal');
+    ticket.addEventListener('input',()=>{dirty=true});
+    ticket.addEventListener('change',()=>{dirty=true});
+    ticket.addEventListener('click',e=>{
+      if(e.target.closest('[data-sym-val],#f-exit-be,#seg-side button'))dirty=true;
+    });
+    async function backFromTicket(){
+      if(!dirty&&!window._tradeImages?.length){closeTradeModal();return}
+      if(await confirmDialog(loc('放弃编辑？','Discard edits?','放棄編輯？'),
+        loc('尚未保存的内容将丢失。','Unsaved changes will be lost.','尚未儲存的內容將遺失。')))closeTradeModal();
+    }
+    const layers=[
+      ['confirm-modal',()=>$('confirm-cancel').click()],
+      ['sym-dd',closeSymDropdown],['trade-modal',backFromTicket],
+      ['strategy-modal',closeStrategyModal],['detail-modal',()=>$('detail-close').click()],
+      ['lb-edit-modal',closeLbEdit],['lb-modal',closeLbManager]
+    ];
+    function topLayer(){
+      if(document.querySelector('dialog[open]'))return null;
+      return layers.find(([id])=>$(id).classList.contains('open'))?.[1]
+        ||(document.body.classList.contains('show-nav')?closeNav:null);
+    }
+    function syncBack(){
+      if(!ticket.classList.contains('open'))dirty=false;
+      if(!topLayer()){watcher?.destroy();watcher=null;return}
+      if(watcher)return;
+      watcher=new CloseWatcher();
+      watcher.onclose=()=>{
+        watcher=null;
+        topLayer()?.();
+        syncBack();
+      };
+    }
+    // A hardware Escape key also signals CloseWatcher. Avoid a second dismissal.
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&watcher)e.stopImmediatePropagation();
+    },true);
+    const observer=new MutationObserver(syncBack);
+    for(const [id] of layers)observer.observe($(id),{attributes:true,attributeFilter:['class']});
+    observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+    for(const dialog of document.querySelectorAll('dialog'))
+      observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+    syncBack();
+  }
+
+
   async function initApp(user) {
     currentUser=user;
     const av=$('user-avatar');
@@ -6458,6 +6519,7 @@
     if(demo&&new URLSearchParams(location.search).get('theme')==='dark')theme='dark';
     applyTheme(theme);
     if (trades.length)calDate=firstOf(keyOf([...trades].sort(sortByTime).pop()));
+    initAndroid();
     if(demo&&location.hash==='#strategies'){
       for(const row of trades.slice(-6))row.strategy='';
       navTo('strategies');

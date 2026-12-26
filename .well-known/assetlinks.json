@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.cjp0923.tradebook",
+      "sha256_cert_fingerprints": [
+        "6E:AF:33:BA:BE:10:F1:AA:6F:59:89:31:7F:F6:EE:1D:6A:DD:D8:27:13:C3:72:6F:3F:56:C4:F4:2A:CF:F3:C0"
+      ]
+    }
+  }
+]

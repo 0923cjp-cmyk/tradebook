@@ -1,0 +1,17 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="entry" android:icon="@drawable/entry"
+        android:shortcutShortLabel="@string/entry">
+        <intent android:action="io.github.cjp0923.tradebook.ENTRY"
+            android:targetPackage="io.github.cjp0923.tradebook" android:targetClass="io.github.cjp0923.tradebook.LauncherActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="calendar" android:icon="@drawable/calendar"
+        android:shortcutShortLabel="@string/calendar">
+        <intent android:action="io.github.cjp0923.tradebook.CALENDAR"
+            android:targetPackage="io.github.cjp0923.tradebook" android:targetClass="io.github.cjp0923.tradebook.LauncherActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="strategies" android:icon="@drawable/strategies"
+        android:shortcutShortLabel="@string/strategies">
+        <intent android:action="io.github.cjp0923.tradebook.STRATEGIES"
+            android:targetPackage="io.github.cjp0923.tradebook" android:targetClass="io.github.cjp0923.tradebook.LauncherActivity"/>
+    </shortcut>
+</shortcuts>
