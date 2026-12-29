@@ -1,112 +1,163 @@
-// Cloudflare Pages only. No request/response logging. Fixed upstream destinations.
-const site='https://tradebook-journal-d5n.pages.dev';
-const callback=site+'/api/broker';
-const headers={'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
+import {accounts,check,exchange,LinkError,snapshot} from '../../lib/tradovate.js';
+
+const site='https://tradebook-journal-d5n.pages.dev',callback=site+'/api/broker';
+const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
 const send=(data,status=200)=>Response.json(data,{status,headers});
-const random=()=>crypto.randomUUID()+crypto.randomUUID();
-const cookie=(name,value,maxAge)=>'__Host-'+name+'='+encodeURIComponent(value)+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+maxAge;
-const read=(req,key)=>decodeURIComponent((req.headers.get('Cookie')||'').split('; ').find(s=>s.startsWith('__Host-'+key+'='))?.split('=').slice(1).join('=')||'');
-function session(result,token,mode){
- result.headers.append('Set-Cookie',cookie('tradebook',token?mode+'.'+token:'',token?3000:0));
- return result;
+const bytes=s=>new TextEncoder().encode(s);
+const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+const unpack=s=>JSON.parse(new TextDecoder().decode(decode(s)));
+const validMode=m=>m==='demo'||m==='live';
+function get(req,name){
+  const prefix='__Host-'+name+'=';
+  return (req.headers.get('Cookie')||'').split(/;\s*/).find(x=>x.startsWith(prefix))?.slice(prefix.length)||'';
 }
-async function remote(env,path,token){
- const res=await fetch('https://'+env+'.tradovateapi.com/v1/'+path,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(12000)});
- if(!res.ok)throw Error(String(res.status));
- return res.json();
+function put(res,name,value,age){
+  check(value.length<3900,'授权信息超出浏览器容量，无法保存连接。');
+  res.headers.append('Set-Cookie','__Host-'+name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+Math.max(0,Math.floor(age)));
+  return res;
 }
-async function accounts(env,token){
- const a=await remote(env,'account/list',token);
- if(!Array.isArray(a)||!a.length)throw Error('accounts');
- return a.map(x=>({id:String(x.id),name:String(x.name||x.id)}));
+const remove=(res,...keys)=>keys.reduce((r,k)=>put(r,k,'',0),res);
+const expired='授权已过期或登录账号已切换，请重新连接。';
+async function verifiedUser(req){
+  const token=req.headers.get('Authorization')?.match(/^Bearer ([a-zA-Z0-9_.-]{50,5000})$/)?.[1];
+  check(token,'请先登录 TradeBook。',401);
+  let claim;
+  try{claim=unpack(token.split('.')[1])}catch{}
+  check(claim?.aud==='jp-journal-c7ab9'&&claim.iss==='https://securetoken.google.com/jp-journal-c7ab9'&&claim.exp*1000>Date.now(),expired,401);
+  // Firebase Auth validates the ID token. Never authorize by the decoded payload alone.
+  const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyC_1hZJTUXpG_TarigKDCKyXkLIE3TCLNQ',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token}),
+    redirect:'error',signal:AbortSignal.timeout(9000)
+  });
+  const user=(await r.json().catch(()=>null))?.users?.[0];
+  check(r.ok&&user?.localId&&user.localId===claim.sub&&!user.disabled,'日志登录已失效，请刷新后重试。',401);
+  return user.localId;
 }
-async function fills(env,token,account){
- if(!(await accounts(env,token)).some(a=>a.id===account))return send({error:'账户不在此次授权范围内。'},403);
- const [orders,data]=await Promise.all(['order/list','fill/list'].map(path=>remote(env,path,token)));
- if(!Array.isArray(orders)||!Array.isArray(data))throw Error('format');
- const map=new Map(orders.map(o=>[o.id,String(o.accountId)]));
- const since=Date.now()-86400000;
- const list=data.filter(f=>{
-  if(!Number.isFinite(Date.parse(f.timestamp)))throw Error('format');
-  if(Date.parse(f.timestamp)<since||f.active===false)return false;
-  if(!map.has(f.orderId))throw Error('orders');
-  return map.get(f.orderId)===account;
- });
- const ids=[...new Set(list.map(f=>f.contractId))];
- const symbols=new Map();
- for(let i=0;i<ids.length;i+=50){
-  const batch=ids.slice(i,i+50);
-  if(!batch.every(Number.isSafeInteger))throw Error('format');
-  const contracts=batch.length===1?[await remote(env,'contract/item?id='+batch[0],token)]:await remote(env,'contract/items?ids='+batch.join(','),token);
-  for(const c of contracts)symbols.set(c.id,c.name);
- }
- return send({rows:list.map(f=>({id:String(f.id),contract:symbols.get(f.contractId),time:f.timestamp,qty:f.qty,price:f.price,side:f.action}))});
+async function sessionKey(secret,uid){
+  const material=await crypto.subtle.importKey('raw',bytes(secret),'HKDF',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:bytes(site),info:bytes('TradeBook/TV/3/'+uid)},
+    material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function save(res,s,secret){
+  const age=((s.refreshUntil||s.until)-Date.now())/1000;
+  let value;
+  if(secret){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await sessionKey(secret,s.uid),bytes(JSON.stringify(s)));
+    value=encode(iv)+'.'+encode(data);
+  }else{
+    // Private application flow: one access session only. Do not retain the app secret or refresh token.
+    check(!s.refresh&&s.kind!=='site');
+    value=encode(bytes(JSON.stringify(s)));
+  }
+  return put(res,'tv3',value,age);
+}
+async function restore(req,secret,uid){
+  const value=get(req,'tv3');
+  if(!value)return null;
+  try{
+    let s;
+    if(secret){
+      const [iv,data]=value.split('.');
+      const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv)},await sessionKey(secret,uid),decode(data));
+      s=JSON.parse(new TextDecoder().decode(raw));
+    }else s=unpack(value);
+    if(!Number.isFinite(s.until)||s.uid!==uid||!validMode(s.mode)||!s.access||(!secret&&(s.refresh||s.kind==='site')))return null;
+    return s;
+  }catch{return null}
+}
+function flow(req){
+  try{const f=unpack(get(req,'tvflow'));return f.expires>Date.now()&&validMode(f.mode)&&f.state&&f.uid?f:null}catch{return null}
+}
+function receive(req,url,originReady){
+  const f=flow(req);
+  const redirect=(result,success=false)=>{
+    const destination=site+'/?connect=tradovate&result='+result+(f?.android===true?'&app=android':'');
+    const response=new Response(null,{status:303,headers:{...headers,Location:destination}});
+    return success?remove(response,'tvflow'):remove(response,'tvflow','tvcode');
+  };
+  if(!f||f.state!==url.searchParams.get('state')||f.managed!==originReady)return redirect('state');
+  if(url.searchParams.has('error'))return redirect('cancelled');
+  const code=url.searchParams.get('code');
+  if(!code||code.length>1400)return redirect('state');
+  const res=redirect(f.managed?'approved':'private',true);
+  return put(res,'tvcode',encode(bytes(JSON.stringify({...f,code,expires:Date.now()+180000}))),180);
 }
 export async function onRequest({request:req,env}){
- const url=new URL(req.url);
- if(url.origin!==site)return send({error:'请使用正式测试地址。'},403);
- const client=env.TV_CLIENT_ID,secret=env.TV_CLIENT_SECRET;
- const ready=!!(client&&secret);
- if(req.method==='GET'&&!url.search)return send({version:2,oauth:ready,callback,app:env.RITHMIC_APP_NAME||'',appVersion:env.RITHMIC_APP_VERSION||''});
- if(req.method==='GET'){
-  const redirect=flag=>{const r=new Response(null,{status:303,headers:{...headers,Location:site+'/connect/?broker=Tradovate&result='+flag}});r.headers.append('Set-Cookie',cookie('tbstate','',0));return r};
+  const url=new URL(req.url);
+  if(url.origin!==site)return send({error:'请使用正式连接地址。'},403);
+  const client=env.TV_CLIENT_ID?.trim(),secret=env.TV_CLIENT_SECRET?.trim();
+  const ready=!!(client&&secret);
+  if(req.method==='GET'&&!url.search)return send({version:2,journal:3,oauth:ready,callback,
+    app:env.RITHMIC_APP_NAME||'',appVersion:env.RITHMIC_APP_VERSION||''});
+  if(req.method==='GET')return receive(req,url,ready);
+  if(req.method!=='POST'||req.headers.get('Origin')!==site||
+      req.headers.get('Content-Type')?.split(';')[0]!=='application/json'||Number(req.headers.get('Content-Length'))>12000)
+    return send({error:'来源校验未通过。'},403);
+  let s=null,rotated=false;
   try{
-   const [mode,state,id]=JSON.parse(read(req,'tbstate')||'[]');
-   if(!state||state!==url.searchParams.get('state')||!['live','demo'].includes(mode)||!url.searchParams.get('code'))return redirect('state');
-   if(!ready){
-    if(!id)return redirect('failed');
-    const res=redirect('finish');
-    res.headers.append('Set-Cookie',cookie('tbcode',JSON.stringify([mode,id,url.searchParams.get('code')]),120));
-    return res;
-   }
-   if(id!==client)return redirect('failed');
-   const body=new URLSearchParams({grant_type:'authorization_code',client_id:client,client_secret:secret,redirect_uri:callback,code:url.searchParams.get('code')});
-   const res=await fetch('https://live.tradovateapi.com/auth/oauthtoken',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(15000)});
-   const data=await res.json();
-   if(!res.ok||!data.access_token)return redirect('failed');
-   return session(redirect('ok'),data.access_token,mode);
-  }catch{return redirect('failed')}
- }
- if(req.method!=='POST'||req.headers.get('Origin')!==site||req.headers.get('Content-Type')!=='application/json'||Number(req.headers.get('Content-Length'))>16384)return send({error:'来源校验未通过。'},403);
- try{
-  const b=await req.json();
-  if(b.action==='exit'){
-   const r=session(send({ok:true}),'','');
-   for(const key of ['tbstate','tbcode'])r.headers.append('Set-Cookie',cookie(key,'',0));
-   return r;
+    const raw=await req.text();
+    check(raw.length<12000,'请求过大。',400);
+    const b=JSON.parse(raw), action=b.action;
+    if(action==='exit')return remove(send({ok:true}),'tvflow','tvcode','tv3','tradebook','tbstate','tbcode');
+    if(action==='status'&&!get(req,'tv3'))return send({connected:false,oauth:ready});
+    const uid=await verifiedUser(req);
+    if(action==='begin'){
+      const id=ready?client:b.id;
+      check(typeof id==='string'&&/^[-a-zA-Z0-9._:]{1,180}$/.test(id),'站点尚未配置 OAuth。请使用获批应用的 Client ID。',400);
+      check(validMode(b.mode),'请选择交易环境。');
+      const state=encode(crypto.getRandomValues(new Uint8Array(32)));
+      const q=new URLSearchParams({response_type:'code',client_id:id,redirect_uri:callback,state});
+      const r=remove(send({url:'https://trader.tradovate.com/oauth?'+q}),'tvcode','tbstate','tbcode','tradebook');
+      return put(r,'tvflow',encode(bytes(JSON.stringify({uid,mode:b.mode,id,state,android:b.android===true,managed:ready,expires:Date.now()+600000}))),600);
+    }
+    if(action==='complete'||action==='token'){
+      let next;
+      if(action==='complete'){
+        let f;
+        try{f=unpack(get(req,'tvcode'))}catch{}
+        check(f?.uid===uid&&validMode(f.mode)&&f.expires>Date.now()&&f.code&&f.managed===ready&&(!ready||f.id===client),expired,401);
+        const sec=ready?secret:b.secret;
+        check(typeof sec==='string'&&sec.length>0&&sec.length<=512,'请输入个人应用密钥。');
+        const pair=await exchange({grant_type:'authorization_code',client_id:f.id,client_secret:sec,redirect_uri:callback,code:f.code});
+        if(!ready){delete pair.refresh;delete pair.refreshUntil}
+        next={uid,mode:f.mode,kind:ready?'site':'private',...pair};
+      }else{
+        check(validMode(b.mode)&&typeof b.token==='string'&&/^[-A-Za-z0-9._~+/=]{12,2600}$/.test(b.token),'请使用有效的只读访问令牌。');
+        next={uid,mode:b.mode,kind:'personal',access:b.token,until:Date.now()+3600000};
+      }
+      const list=await accounts(next);
+      return await save(remove(send({connected:true,mode:next.mode,accounts:list}),'tvcode','tvflow','tradebook'),next,secret);
+    }
+    s=await restore(req,secret,uid);
+    if(!s&&action==='status')return send({connected:false,oauth:ready});
+    check(s,expired,401);
+    if(s.until<=Date.now()+180000&&s.kind==='site'&&s.refresh&&s.refreshUntil>Date.now()){
+      const pair=await exchange({grant_type:'refresh_token',client_id:client,client_secret:secret,refresh_token:s.refresh});
+      s={...s,refresh:undefined,refreshUntil:undefined,...pair};rotated=true;
+    }
+    check(s.until>Date.now(),expired,401);
+    let response;
+    if(action==='status'&&s.account){
+      response=send({connected:true,mode:s.mode,account:s.account,fee:s.fee});
+    }else if(action==='accounts'||action==='status'){
+      response=send({connected:true,accounts:await accounts(s),mode:s.mode});
+    }else if(action==='bind'||action==='sync'){
+      check(typeof b.account==='string'&&/^\d+$/.test(b.account),'请选择一个交易账户。');
+      check(s.mode===b.mode,'交易环境已切换，请刷新。',409);
+      if(action==='sync')check(b.account===s.account?.id,'账户已变更，请刷新。',409);
+      const data=await snapshot(s,b.account);
+      if(action==='bind'){
+        check(Number.isFinite(b.fee)&&b.fee>=0&&b.fee<=1000,'每手费用无效。');
+        s.account=data.account;s.fee=b.fee;rotated=true;
+      }
+      response=send({...data,fee:s.fee});
+    }else return send({error:'未知请求。'},400);
+    return rotated?await save(response,s,secret):response;
+  }catch(e){
+    const r=e instanceof LinkError?send({error:e.message},e.status):send({error:'暂时无法连接服务，请稍后重试。'},502);
+    if(rotated)try{return await save(r,s,secret)}catch{}
+    return r;
   }
-  if(b.action==='begin'){
-   const id=ready?client:b.id;
-   if(typeof id!=='string'||!/^[-a-zA-Z0-9._:]{1,180}$/.test(id))return send({error:'请填写获批应用的 Client ID。'},400);
-   if(!['demo','live'].includes(b.env))return send({error:'交易环境无效。'},400);
-   const state=random(),q=new URLSearchParams({client_id:id,response_type:'code',redirect_uri:callback,state});
-   const res=send({url:'https://trader.tradovate.com/oauth?'+q});
-   res.headers.append('Set-Cookie',cookie('tbstate',JSON.stringify([b.env,state,id]),480));
-   return session(res,'','');
-  }
-  if(b.action==='finish'&&!ready){
-   const [mode,id,code]=JSON.parse(read(req,'tbcode')||'[]');
-   if(!['demo','live'].includes(mode)||!id||!code||!b.secret)return send({error:'授权码已失效，请重新登录。'},400);
-   const body=new URLSearchParams({grant_type:'authorization_code',client_id:id,client_secret:b.secret,redirect_uri:callback,code});
-   const res=await fetch('https://live.tradovateapi.com/auth/oauthtoken',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(15000)});
-   const data=await res.json();
-   if(!res.ok||!data.access_token)return send({error:'换取令牌失败，请核对应用授权与回调地址并重新登录。'},400);
-   const result=session(send({accounts:await accounts(mode,data.access_token),env:mode}),data.access_token,mode);
-   result.headers.append('Set-Cookie',cookie('tbcode','',0));
-   return result;
-  }
-  if(b.action==='token'){
-   if(!['demo','live'].includes(b.env)||typeof b.token!=='string'||!/^[-A-Za-z0-9._~+/=]{12,3500}$/.test(b.token))return send({error:'请使用有效的只读 Access Token。'},400);
-   const list=await accounts(b.env,b.token);
-   return session(send({accounts:list,env:b.env}),b.token,b.env);
-  }
-  const current=read(req,'tradebook'),i=current.indexOf('.'),mode=current.slice(0,i),token=current.slice(i+1);
-  if(!['demo','live'].includes(mode)||!token)return send({error:'请重新授权。'},401);
-  if(b.action==='accounts')return send({accounts:await accounts(mode,token),env:mode});
-  if(b.action==='fills')return await fills(mode,token,b.account);
-  return send({error:'未知操作。'},400);
- }catch(e){
-  const msg={'401':'授权已过期或环境不匹配，请重新授权。','403':'此授权无权读取成交。','429':'请求过于频繁，请稍后再试。',accounts:'平台未返回可用账户。',orders:'部分成交缺少对应订单，已停止读取，以免混入其他账户。'};
-  return send({error:msg[e.message]||'Tradovate 请求未完成，请核对账户权限或稍后再试。'},502);
- }
 }

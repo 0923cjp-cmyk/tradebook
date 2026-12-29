@@ -1,24 +1,16 @@
 import {ReadSession} from './rithmic.js';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-let tv=params.get('broker')==='Tradovate',finish=params.get('result')==='finish',cfg={},conn=null,timer,revision=0;
+const journalUrl='https://tradebook-journal-d5n.pages.dev/?connect=tradovate';
+if(params.get('broker')==='Tradovate')location.replace(journalUrl);
+let conn=null,timer,revision=0;
 function message(msg=''){$('err').textContent=msg}
-async function api(action,body={}){
- const res=await fetch('/api/broker',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body}),signal:AbortSignal.timeout(40000)}:{cache:'no-store',signal:AbortSignal.timeout(10000)});
- if(!res.headers.get('content-type')?.includes('application/json'))throw Error('连接服务没有返回有效响应。');
- const d=await res.json();if(!res.ok||d.error)throw Error(d.error||'连接服务暂时不可用。');return d
-}
 function mode(){
- if($('webLogin'))$('webLogin').href='https://0923cjp-cmyk.github.io/tradebook/beta/?v=journal3#'+(tv?'Tradovate':'Rithmic');
+ if($('webLogin'))$('webLogin').href='https://0923cjp-cmyk.github.io/tradebook/beta/?v=journal3#Rithmic';
  message();$('info').textContent='';
- const token=$('method').value==='token';
- for(const [id,hide] of Object.entries({rh:tv,tv:!tv||finish,manual:token||cfg.oauth,complete:!finish,accessMode:!token})){
-  $(id).disabled=$(id).hidden=!!hide;
- }
- $('r').setAttribute('aria-pressed',String(!tv));$('t').setAttribute('aria-pressed',String(tv));
- $('go').textContent=!tv?'登录 Rithmic':finish?'完成授权':token?'读取账户':'前往 Tradovate 登录';
- $('tvHint').textContent=token?'仅使用只读令牌。连接服务会用它读取账户和成交，请勿填写密码。':'账号和密码只在 Tradovate 官方页面输入。授权后本站后台将读取账户和成交。';
- document.querySelectorAll('input[type=password]').forEach(x=>x.value='');
+ $('r').setAttribute('aria-pressed','true');$('t').setAttribute('aria-pressed','false');
+ $('go').textContent='登录 Rithmic';
+ $('password').value='';
 }
 async function systems(){
  $('reloadSystems').disabled=true;$('sysStatus').textContent='正在连接 Rithmic…';
@@ -34,7 +26,7 @@ function show(d){
  $('account').replaceChildren(...d.accounts.map(a=>new Option(a.id===a.name?a.id:a.name+' · '+a.id,a.id)));
  if(d.accounts.length>1){$('account').prepend(new Option('请选择交易账户',''));$('account').value=''}
  $('setup').hidden=true;$('view').hidden=false;
- $('source').textContent=tv?'Tradovate · '+d.env:'Rithmic';refresh()
+ $('source').textContent='Rithmic';refresh()
 }
 const journalOrigin='https://0923cjp-cmyk.github.io';
 let journalTab,packet,linked=false;
@@ -66,7 +58,7 @@ async function refresh(){
  if(!id){$('refresh').disabled=false;return}
  $('refresh').disabled=true;$('state').textContent='正在读取平台成交…';
  try{
-  const rows=tv?(await api('fills',{account:id})).rows:await conn.fills(id);
+  const rows=await conn.fills(id);
   if(n!==revision)return;
   const unique=new Map();
   for(const f of rows){
@@ -92,47 +84,34 @@ async function refresh(){
 }
 $('auth').onsubmit=async e=>{
  e.preventDefault();message();$('info').textContent='正在连接…';
- $('go').disabled=$('r').disabled=$('t').disabled=$('method').disabled=true;
- const password=$('password').value,token=$('access').value,secret=$('secret').value;
- for(const k of ['password','access','secret'])$(k).value='';
+ $('go').disabled=$('r').disabled=$('t').disabled=true;
+ const password=$('password').value;$('password').value='';
  try{
-  if(!tv){
    const app=$('app').value.trim(),version=$('version').value.trim();
    if(!app||!version){$('appFields').open=true;throw Error('请填写 Rithmic 获批的应用名和版本。')}
    conn=new ReadSession();
    show({accounts:await conn.login($('username').value.trim(),password,$('system').value.trim(),app,version)});
-  }else if(finish)show(await api('finish',{secret}));
-  else if($('method').value==='token')show(await api('token',{token:token.trim(),env:$('env').value}));
-  else{
-   const d=await api('begin',{env:$('env').value,id:$('client').value.trim()});
-   if(new URL(d.url).origin!=='https://trader.tradovate.com')throw Error('授权地址不正确。');
-   location.assign(d.url)
-  }
  }catch(err){conn?.close();conn=null;message(err.message)}
- finally{$('go').disabled=$('r').disabled=$('t').disabled=$('method').disabled=false;$('info').textContent=''}
+ finally{$('go').disabled=$('r').disabled=$('t').disabled=false;$('info').textContent=''}
 };
 $('account').onchange=()=>{disconnectJournal();refresh()};$('refresh').onclick=refresh;
 $('reloadSystems').onclick=systems;
 $('stop').onclick=async()=>{
  disconnectJournal();clearTimeout(timer);revision++;conn?.close();conn=null;wipe();$('account').replaceChildren();
- $('view').hidden=true;$('setup').hidden=false;finish=false;$('auth').reset();mode();
- if(tv)try{await api('exit')}catch{message('未确认会话已清除，请清除此站点的 Cookie。')}
+ $('view').hidden=true;$('setup').hidden=false;$('auth').reset();mode();
 };
-$('r').onclick=()=>{tv=false;finish=false;mode()};$('t').onclick=()=>{tv=true;finish=false;mode()};
-$('method').onchange=mode;
+$('r').onclick=mode;$('t').onclick=()=>location.assign(journalUrl);
 window.addEventListener('pagehide',()=>{disconnectJournal();clearTimeout(timer);revision++;conn?.close();wipe()});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 async function init(){
  if(window.top!==window||location.origin!=='https://tradebook-journal-d5n.pages.dev'){
   $('waiting').textContent='请从 TradeBook 测试页重新进入连接服务。';return
  }
- cfg=await api();
+ const cfg=await (await fetch('/api/broker',{cache:'no-store',signal:AbortSignal.timeout(10000)})).json();
  if(cfg.version!==2)throw Error('连接服务正在更新，请稍后刷新。');
  $('app').value=cfg.app;$('version').value=cfg.appVersion;$('appFields').open=!cfg.app||!cfg.appVersion;
- $('callback').textContent=cfg.callback;
+
  $('waiting').hidden=true;$('setup').hidden=false;mode();
- const flag=params.get('result');history.replaceState(null,'','?broker='+(tv?'Tradovate':'Rithmic'));
- if(tv&&flag==='ok')show(await api('accounts'));
- else if(flag==='state'||flag==='failed')message('授权未完成或状态校验失败，请核对已登记的回调地址后重试。');
+ history.replaceState(null,'','?broker=Rithmic');
 }
-init().catch(e=>{if($('setup').hidden)$('waiting').textContent=e.message;else message(e.message)});
+if(params.get('broker')!=='Tradovate')init().catch(e=>{if($('setup').hidden)$('waiting').textContent=e.message;else message(e.message)});

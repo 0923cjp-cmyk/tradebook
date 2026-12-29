@@ -1856,6 +1856,8 @@
 <link rel="stylesheet" href="journal.css?v=jp5">
 <link rel="stylesheet" href="glass.css?v=jp5">
 <link rel="stylesheet" href="ticket.css?v=jp5">
+<link rel="stylesheet" href="link.css?v=tv1">
+<script src="link.js?v=tv1"></script>
 </head>
 <body>
 
@@ -3211,15 +3213,68 @@
   </div>
 </div>
 
-<dialog id="sync-box" style="margin:auto;width:min(410px,92vw);padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--bg-1);color:var(--text-0);line-height:1.7">
-  <form method="dialog"><button style="float:right" aria-label="关闭">✕</button></form>
-  <h3>成交自动同步</h3>
-  <p>Rithmic / Tradovate · 本机连接</p>
-  <p style="font-size:13px;margin:12px 0"><a href="https://github.com/0923cjp-cmyk/tradebook/archive/refs/heads/main.zip" style="color:#9075ee">下载 Windows 同步程序</a> · <a href="https://github.com/0923cjp-cmyk/tradebook/tree/main/sync" style="color:#9075ee" target="_blank" rel="noopener">安装说明</a><br>电脑安装 Python 3.12 后解压，打开 sync 文件夹，双击 start.cmd。选择 Rithmic 或 Tradovate 并连接账户。此处只填配对码。<br>每分钟检查已平仓成交，请保持电脑、程序和网页运行。</p>
-  <input id="sync-key" type="password" autocomplete="off" placeholder="32 位临时配对码" style="padding:10px;width:100%;border-radius:8px">
-  <p id="sync-info" role="status" style="font-size:13px;margin:12px 0">未连接 · 请先导出完整备份</p>
-  <button id="sync-start" style="padding:9px 15px;border-radius:8px;background:#6452db;color:white">开始同步</button>
-  <button id="sync-stop" style="padding:9px 15px;border-radius:8px">停止</button>
+<dialog id="sync-box" class="sheet" aria-labelledby="link-head">
+  <div class="modal-header"><h2 id="link-head">成交同步</h2><button class="plain" id="link-close" aria-label="关闭">✕</button></div>
+  <div class="link-content">
+    <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 15l6-6m-2-3 2-2a4 4 0 0 1 6 6l-3 3M6 11l-3 3a4.25 4.25 0 0 0 6 6l3-3"/></svg></span><div><b>Tradovate</b><small id="link-label">只读连接</small></div><span id="link-pill">未连接</span></div>
+    <p id="link-info" aria-live="polite" hidden></p>
+    <div id="link-home" hidden>
+      <section id="link-web" hidden>
+        <label>交易环境<select class="form-select" id="link-env"><option value="demo">模拟 / 考核 · Demo</option><option value="live">实盘 · Live</option></select></label>
+        <p>前往 Tradovate 官网登录并授权，返回后选择要同步的账户。</p>
+        <button class="btn primary" id="link-authorize">连接 Tradovate ↗</button>
+      </section>
+      <section id="link-desktop">
+        <h3>用 NinjaTrader 连接</h3>
+        <p>电脑负责同步，手机登录同一 TradeBook 账号即可查看。<a href="https://account.ninjatrader.com/download" target="_blank" rel="noopener noreferrer">下载 Windows 桌面版 ↗</a></p>
+        <ol>
+          <li>打开电脑上的 <b>NinjaTrader 8</b>，在第一个窗口输入 Tradovate 用户名和密码，点 <b>Log In</b>。确认账户列表里有你的账号。</li>
+          <li>下载插件，不用解压。在控制中心点 <b>Tools → Import → NinjaScript Add-On</b>，选择下载的 ZIP 文件。</li>
+          <li>在 <b>New → TradeBook</b> 选账户，点「连接 TradeBook」。浏览器打开后，用 Google 登录日志，允许本地网络访问，点「绑定并同步」。</li>
+        </ol>
+        <a class="btn primary" id="link-plugin" href="ninjatrader/TradeBookLink.zip" download>下载 TradeBook 插件</a>
+        <small>仅同步本次会话已配对的期货成交。请保持插件开启，电脑日志页在前台时每分钟更新。</small>
+      </section>
+      <div id="link-other" hidden>
+        <details id="link-keys">
+          <summary>已有 Tradovate 应用授权</summary>
+          <p>仅适用于持有个人 OAuth 应用或只读令牌的用户。请勿填写交易密码。</p>
+          <label>交易环境<select class="form-select" id="link-personal-env"><option value="demo">模拟 / 考核 · Demo</option><option value="live">实盘 · Live</option></select></label>
+          <label>授权方式<select class="form-select" id="link-method"><option value="app">个人 OAuth 应用</option><option value="token">只读访问令牌</option></select></label>
+          <div id="link-id-field"><small>应用回调地址</small><code>https://tradebook-journal-d5n.pages.dev/api/broker</code>
+          <input class="form-input" id="link-id" aria-label="Client ID" autocomplete="off" placeholder="Client ID"></div>
+          <input class="form-input" id="link-token" type="password" aria-label="只读令牌" placeholder="Access Token" autocomplete="off" hidden>
+          <button id="link-personal" class="btn">前往 Tradovate 授权 ↗</button>
+        </details>
+      </div>
+      <a id="link-host" class="btn" href="https://tradebook-journal-d5n.pages.dev/?connect=tradovate" hidden>前往正式站连接 Tradovate ↗</a>
+    </div>
+    <div id="link-complete" hidden>
+      <p>个人应用授权成功。输入该应用的密钥完成验证，仅用于本次令牌交换。</p>
+      <input class="form-input" type="password" placeholder="Client Secret" id="link-secret" aria-label="个人应用密钥" autocomplete="off">
+      <button class="btn primary" id="link-finish">读取账户</button>
+    </div>
+    <div id="link-choose" hidden>
+      <label>交易账户<select id="link-account" class="form-select"></select></label>
+      <label>每手往返手续费（美元）<input id="link-fee" class="form-input" type="number" min="0" max="1000" step="any" value="0"></label>
+      <small id="link-scope"></small>
+      <p>仅新增已配对的平仓记录，不覆盖原有笔记和截图。</p>
+      <button id="link-bind" class="btn primary">绑定并同步</button>
+    </div>
+    <section id="link-active" hidden>
+      <b id="link-name"></b><div id="link-metrics"></div>
+      <p id="link-update" aria-live="polite"></p>
+      <button class="btn primary" id="link-now">立即同步</button>
+    </section>
+    <button class="btn" id="link-exit" hidden>断开连接</button>
+    <details id="link-old">
+      <summary>Rithmic 与原版 Windows 程序</summary>
+      <p><a href="https://github.com/0923cjp-cmyk/tradebook/archive/refs/heads/main.zip">下载 Windows 程序</a> · <a href="https://github.com/0923cjp-cmyk/tradebook/tree/main/sync" target="_blank" rel="noopener">安装说明</a></p>
+      <input id="sync-key" class="form-input" type="password" autocomplete="off" placeholder="32 位临时配对码">
+      <p id="sync-info" role="status">未连接</p>
+      <button id="sync-start" class="btn primary">开始同步</button><button class="btn" id="sync-stop">停止</button>
+    </details>
+  </div>
 </dialog>
 <dialog id="image-viewer"><img alt="交易截图"></dialog>
 <dialog id="utility" class="sheet" aria-labelledby="sheet-title">
@@ -3796,14 +3851,45 @@
     }
   }
 
+  let brokerLink;
   function setupFeed() {
-    $('btn-sync').onclick=()=>{ $('sync-box').showModal(); };
+    if(!window.TBLink){
+      $('btn-sync').onclick=()=>showToast('同步服务未加载，请刷新后重试。','error');
+      return;
+    }
+    brokerLink=TBLink.start({
+      owner:currentUser.uid,specs:CONTRACT_SPECS,notify:msg=>showToast(msg,'error'),
+      beforeBind:()=>stopFeed('未连接'),
+      append(report,active){
+        const owner=currentUser.uid;
+        const work=async()=>{
+          if(!active()||firebase.auth().currentUser?.uid!==owner||problems.size)
+            throw Error('日志有未完成的更改，请先保存并刷新。');
+          const result=TBLink.merge(trades,report);
+          if(!result.fresh.length)return result;
+          const version=generation,merged=trades.concat(result.fresh);
+          writing++;statusChange();
+          try{
+            await persist(merged,owner,()=>active()&&version===generation);
+            if(version!==generation){
+              revision=undefined;
+              throw Error('同步期间发生编辑冲突，请备份本地日志后刷新。');
+            }
+            generation++;trades=merged;render();
+            return result;
+          }finally{writing--;statusChange()}
+        };
+        const job=queue.then(work);
+        queue=job.catch(()=>{});
+        return job;
+      }
+    });
     $('sync-stop').onclick=()=>stopFeed('已停止');
     $('sync-start').onclick=()=>{
       const key=$('sync-key').value.trim();
       if (!/^[A-Za-z0-9_-]{32}$/.test(key)) { $('sync-info').textContent='请输入完整的 32 位配对码'; return; }
       $('sync-key').value='';
-      stopFeed('连接中');
+      brokerLink?.pause();stopFeed('连接中');
       session={key,owner:currentUser.uid};
       pollFeed(session);
     };
@@ -6028,6 +6114,7 @@
           return;
         }
         if(session)stopFeed('已暂停同步，请在导入后重新连接');
+        brokerLink?.pause();
         status('正在保存并核对云端版本…');
         const next=p.b?p.rows:trades.concat(p.rows);
         const active=()=>p.version===generation&&p.owner===currentUser.uid&&plan===p&&!problems.size;
@@ -6642,7 +6729,8 @@
     firebase.initializeApp(config);
     const auth=firebase.auth();
     window._db=firebase.firestore();
-    window.signOutUser=()=>auth.signOut().then(()=>location.reload()).catch(()=>showToast(loc('退出失败，请重试','Unable to sign out'),'error'));
+    window.signOutUser=async()=>{brokerLink?.pause();if(location.origin==='https://tradebook-journal-d5n.pages.dev')try{await fetch('/api/broker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'exit'}),signal:AbortSignal.timeout(3000)})}catch{}
+      return auth.signOut().then(()=>location.reload()).catch(()=>showToast(loc('退出失败，请重试','Unable to sign out'),'error'));};
     loginButton.onclick=()=>{
       loginButton.disabled=true;
       issue.hidden=true;
