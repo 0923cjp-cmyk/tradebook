@@ -1856,8 +1856,8 @@
 <link rel="stylesheet" href="journal.css?v=jp5">
 <link rel="stylesheet" href="glass.css?v=jp5">
 <link rel="stylesheet" href="ticket.css?v=jp5">
-<link rel="stylesheet" href="link.css?v=tv1">
-<script src="link.js?v=tv1"></script>
+<link rel="stylesheet" href="link.css?v=auto1">
+<script src="link.js?v=auto1"></script><script src="inbox.js?v=auto1"></script>
 </head>
 <body>
 
@@ -3216,6 +3216,37 @@
 <dialog id="sync-box" class="sheet" aria-labelledby="link-head">
   <div class="modal-header"><h2 id="link-head">成交同步</h2><button class="plain" id="link-close" aria-label="关闭">✕</button></div>
   <div class="link-content">
+    <section id="auto">
+      <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8m0-4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/></svg></span><div><b>Tradovate 自动同步</b><small>考核、资金与个人账户 · 只读</small></div><span id="auto-pill" class="auto-pill">未连接</span></div>
+      <p id="auto-info" class="auto-info" role="status" hidden></p>
+      <div id="auto-off">
+        <p>只需设置一次。之后每次打开 NinjaTrader，成交会自动进入日志，手机上也能看到。</p>
+        <ol>
+          <li>在 Windows 电脑打开 <b>NinjaTrader 8</b>，用 Lucid 等公司提供的 <b>Tradovate 用户名和密码</b>登录。<a href="https://account.ninjatrader.com/download" target="_blank" rel="noopener noreferrer">下载 NinjaTrader ↗</a></li>
+          <li>下载插件，不用解压。在控制中心点 <b>Tools → Import → NinjaScript Add-On</b>，选择这个 ZIP。</li>
+          <li>点 <b>New → TradeBook</b>，再点「连接 TradeBook」，在打开的网页里确认。</li>
+        </ol>
+        <a class="btn primary" id="auto-plugin" href="ninjatrader/TradeBookLink.zip" download>下载同步插件</a>
+      </div>
+      <div id="auto-confirm" hidden>
+        <p>把这台电脑连接到日志 <b id="auto-user"></b></p>
+        <div id="auto-list" class="auto-chips"></div>
+        <label>每手往返手续费（美元）<input id="auto-fee" class="form-input" type="number" min="0" max="1000" step="any" value="0"></label>
+        <small>平台提供佣金时优先使用平台数据，没有时才按这里计算。</small>
+        <small>连接后，插件会在这台电脑上加密保存日志登录状态。请只在自己的电脑上使用，可随时断开。</small>
+        <button class="btn primary" id="auto-bind">确认连接</button>
+        <button class="btn" id="auto-retry">重新读取账户</button>
+        <button class="btn" id="auto-cancel">取消</button>
+      </div>
+      <div id="auto-on" hidden>
+        <p id="auto-when"></p>
+        <div id="auto-numbers" class="auto-numbers"></div>
+        <div id="auto-accounts" class="auto-chips"></div>
+        <ul id="auto-issues" class="auto-info error" hidden></ul>
+        <button class="btn" id="auto-off-now">断开这台电脑</button>
+      </div>
+    </section>
+    <details id="link-more"><summary>其他连接方式</summary>
     <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 15l6-6m-2-3 2-2a4 4 0 0 1 6 6l-3 3M6 11l-3 3a4.25 4.25 0 0 0 6 6l3-3"/></svg></span><div><b>Tradovate</b><small id="link-label">只读连接</small></div><span id="link-pill">未连接</span></div>
     <p id="link-info" aria-live="polite" hidden></p>
     <div id="link-home" hidden>
@@ -3223,17 +3254,6 @@
         <label>交易环境<select class="form-select" id="link-env"><option value="demo">模拟 / 考核 · Demo</option><option value="live">实盘 · Live</option></select></label>
         <p>前往 Tradovate 官网登录并授权，返回后选择要同步的账户。</p>
         <button class="btn primary" id="link-authorize">连接 Tradovate ↗</button>
-      </section>
-      <section id="link-desktop">
-        <h3>用 NinjaTrader 连接</h3>
-        <p>电脑负责同步，手机登录同一 TradeBook 账号即可查看。<a href="https://account.ninjatrader.com/download" target="_blank" rel="noopener noreferrer">下载 Windows 桌面版 ↗</a></p>
-        <ol>
-          <li>打开电脑上的 <b>NinjaTrader 8</b>，在第一个窗口输入 Tradovate 用户名和密码，点 <b>Log In</b>。确认账户列表里有你的账号。</li>
-          <li>下载插件，不用解压。在控制中心点 <b>Tools → Import → NinjaScript Add-On</b>，选择下载的 ZIP 文件。</li>
-          <li>在 <b>New → TradeBook</b> 选账户，点「连接 TradeBook」。浏览器打开后，用 Google 登录日志，允许本地网络访问，点「绑定并同步」。</li>
-        </ol>
-        <a class="btn primary" id="link-plugin" href="ninjatrader/TradeBookLink.zip" download>下载 TradeBook 插件</a>
-        <small>仅同步本次会话已配对的期货成交。请保持插件开启，电脑日志页在前台时每分钟更新。</small>
       </section>
       <div id="link-other" hidden>
         <details id="link-keys">
@@ -3273,6 +3293,7 @@
       <input id="sync-key" class="form-input" type="password" autocomplete="off" placeholder="32 位临时配对码">
       <p id="sync-info" role="status">未连接</p>
       <button id="sync-start" class="btn primary">开始同步</button><button class="btn" id="sync-stop">停止</button>
+    </details>
     </details>
   </div>
 </dialog>
@@ -3851,21 +3872,18 @@
     }
   }
 
-  let brokerLink;
+  let brokerLink,inbox,stopFollow;
   function setupFeed() {
     if(!window.TBLink){
       $('btn-sync').onclick=()=>showToast('同步服务未加载，请刷新后重试。','error');
       return;
     }
-    brokerLink=TBLink.start({
-      owner:currentUser.uid,specs:CONTRACT_SPECS,notify:msg=>showToast(msg,'error'),
-      beforeBind:()=>stopFeed('未连接'),
-      append(report,active){
-        const owner=currentUser.uid;
-        const work=async()=>{
+    const addTrades=(pick,active)=>{
+        const owner=currentUser.uid,asked=generation;
+        const work=async(retry=2)=>{
           if(!active()||firebase.auth().currentUser?.uid!==owner||problems.size)
             throw Error('日志有未完成的更改，请先保存并刷新。');
-          const result=TBLink.merge(trades,report);
+          const result=await pick(trades);
           if(!result.fresh.length)return result;
           const version=generation,merged=trades.concat(result.fresh);
           writing++;statusChange();
@@ -3877,13 +3895,41 @@
             }
             generation++;trades=merged;render();
             return result;
+          }catch(e){
+            // Another open device saved first. Take its version, unless something is unsaved here.
+            if(!retry||!/^云端交易有变化/.test(e.message)||generation!==asked)throw e;
+            const latest=await loadTrades();
+            if(generation!==asked||!active())throw e;
+            trades=latest;render();
+            return await work(retry-1);
           }finally{writing--;statusChange()}
         };
-        const job=queue.then(work);
+        const job=queue.then(()=>work());
         queue=job.catch(()=>{});
         return job;
-      }
+    };
+    // Follow saves made on other devices, so an edit here always starts from the latest journal.
+    stopFollow=getTradeRef().onSnapshot(snap=>{
+      if(snap.metadata?.hasPendingWrites||snap.metadata?.fromCache)return;
+      const seen=snap.data()?.updatedAt??null;
+      if(seen===revision)return;
+      const owner=currentUser.uid,job=queue.then(async()=>{
+        const asked=generation;
+        if(revision===undefined||seen===revision||(revision&&seen&&seen<revision)||problems.size||owner!==firebase.auth().currentUser?.uid)return;
+        const before=revision,latest=await loadTrades();
+        // An edit made during the read is already queued against the old version. Let its own check decide.
+        if(generation!==asked){revision=before;return}
+        generation++;trades=latest;render();
+      });
+      queue=job.catch(()=>{});
+    },()=>{});
+    brokerLink=TBLink.start({
+      owner:currentUser.uid,specs:CONTRACT_SPECS,notify:msg=>showToast(msg,'error'),
+      beforeBind:()=>stopFeed('未连接'),
+      append:(report,active)=>addTrades(old=>TBLink.merge(old,report),active)
     });
+    inbox=window.TBInbox?.start({owner:currentUser.uid,store:storage(),specs:CONTRACT_SPECS,
+      getTrades:()=>trades,append:addTrades,notify:showToast});
     $('sync-stop').onclick=()=>stopFeed('已停止');
     $('sync-start').onclick=()=>{
       const key=$('sync-key').value.trim();
@@ -6275,6 +6321,7 @@
         const ok = await confirmDialog(loc("删除交易","Delete Trade","刪除交易"), loc('确认删除交易？','Delete trade?','確認刪除交易？')+' '+t.symbol+' · '+keyOf(t));
         if (ok) {
           trades = trades.filter(x => x.id !== id);
+          inbox?.forget([id]);
           saveTrades();
           render();
           showToast(loc("已删除交易","Trade deleted","已刪除交易"), 'success');
@@ -6729,7 +6776,7 @@
     firebase.initializeApp(config);
     const auth=firebase.auth();
     window._db=firebase.firestore();
-    window.signOutUser=async()=>{brokerLink?.pause();if(location.origin==='https://tradebook-journal-d5n.pages.dev')try{await fetch('/api/broker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'exit'}),signal:AbortSignal.timeout(3000)})}catch{}
+    window.signOutUser=async()=>{inbox?.stop();stopFollow?.();brokerLink?.pause();if(location.origin==='https://tradebook-journal-d5n.pages.dev')try{await fetch('/api/broker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'exit'}),signal:AbortSignal.timeout(3000)})}catch{}
       return auth.signOut().then(()=>location.reload()).catch(()=>showToast(loc('退出失败，请重试','Unable to sign out'),'error'));};
     loginButton.onclick=()=>{
       loginButton.disabled=true;
