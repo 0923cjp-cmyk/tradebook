@@ -96,7 +96,6 @@
     const skip=new Set(ignored),seen=new Set(old.map(t=>t.id)),used=new Set(),index=new Map();
     const key=t=>JSON.stringify([t.symbol,t.side,+t.qty,+t.entry,+t.exit]);
     for(const t of old){
-      if(t.brokerAccount&&t.brokerMode==='nt')continue;
       if(!index.has(key(t)))index.set(key(t),[]);
       index.get(key(t)).push(t);
     }
@@ -104,7 +103,7 @@
     const fresh=[];let duplicates=0;
     for(const t of rows){
       if(seen.has(t.id)||skip.has(t.id)){duplicates++;continue}
-      const same=(index.get(key(t))||[]).find(p=>!used.has(p.id)&&(!p.account||p.account===t.account)&&
+      const same=(index.get(key(t))||[]).find(p=>!used.has(p.id)&&!(p.brokerAccount&&p.brokerMode===t.brokerMode)&&(!p.account||p.account===t.account)&&
         near(p.entryDate,t.entryDate)&&near(p.exitDate,t.exitDate));
       if(same){used.add(same.id);duplicates++;continue}
       seen.add(t.id);fresh.push(t);
@@ -126,21 +125,23 @@
   if(url.hash.startsWith('#pair='))history.replaceState(null,'',url.pathname+url.search);
   const $=id=>document.getElementById('auto-'+id);
   root.TBInbox.start=({owner,store,specs,getTrades,append,notify})=>{
-    const box=document.getElementById('sync-box'),dot=document.getElementById('sync-state');
+    const box=document.getElementById('sync-box');
     const link=store.doc('tv_link'),status=store.doc('tv_status');
+    const removed=[];
     let config=null,docs=[],beat=null,stops=[],stopDocs=null,cursor='',busy=false,again=false,last=null,closed=false,problem='';
     const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
     const say=(text='',error=false)=>{$('info').hidden=!text;$('info').textContent=text;$('info').classList.toggle('error',error)};
     const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.floor(m/60)+' 小时前':Math.floor(m/1440)+' 天前'};
+    const ignored=()=>[...(config?.ignored||[]),...removed];
     function paint(){
       const on=!!config?.device;
-      $('off').hidden=on||!!pair;$('confirm').hidden=!pair;$('on').hidden=!on||!!pair;
-      box.classList.toggle('auto-on',on||!!pair);
+      $('confirm').hidden=!pair;$('on').hidden=!on||!!pair;
+      root.TBPanel?.set({auto:on,pair:!!pair});
       const seen=Math.max(beat?.at?.toMillis?.()||0,...docs.map(d=>d.at?.toMillis?.()||0));
       const live=on&&seen&&Date.now()-seen<1260000;
       $('pill').textContent=pair?'待确认':!on?'未连接':problem?'需要处理':live?'同步中':seen?'电脑离线':'等待首次上传';
       $('pill').classList.toggle('live',!!live&&!problem);
-      dot.hidden=!live||!!problem;
+      root.TBPanel?.light('auto',!!live&&!problem);
       if(!on)return;
       $('when').textContent=seen?'电脑上次上传：'+ago(seen)+(live?'':'。打开 NinjaTrader 后会自动补传当天成交。'):'等待电脑上传第一批成交。';
       $('numbers').replaceChildren(...[[last?.accounts.length??0,'账户'],[last?.total??0,'已同步交易'],[last?.pending??0,'未平手数']].map(([v,t])=>{
@@ -160,7 +161,7 @@
         do{
           again=false;
           const active=()=>!closed&&!!config?.device;
-          const out=await append(old=>collect(docs,config,specs,old),active);
+          const out=await append(old=>collect(docs,{...config,ignored:ignored()},specs,old),active);
           if(!active())return;
           const total=getTrades().filter(t=>t.brokerMode==='nt').length;
           last={...out,total};problem='';
@@ -230,15 +231,16 @@
     if(pair){box.showModal();greet()}
     paint();
     return {
+      ignored,
       // Remember deletions so that the next upload does not bring a record back.
       forget(ids){
         const mine=ids.filter(id=>/^tv-[a-f0-9]{64}$/.test(id));
-        if(!mine.length||!config)return;
-        config.ignored=[...config.ignored,...mine];
+        if(!mine.length)return;
+        removed.push(...mine);
         return link.set({ignored:firebase.firestore.FieldValue.arrayUnion(...mine)},{merge:true})
           .catch(()=>notify('删除记录未能同步到云端，该交易可能重新出现。','error'));
       },
-      stop(){closed=true;clearInterval(clock);unwatch();stops.forEach(f=>f());dot.hidden=true}
+      stop(){closed=true;clearInterval(clock);unwatch();stops.forEach(f=>f());root.TBPanel?.light('auto',false)}
     };
   };
 })(globalThis);

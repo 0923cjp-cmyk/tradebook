@@ -32,120 +32,107 @@ const fixture=()=>({
  {id:51,positionId:102,qty:2,active:true},{id:53,positionId:101,active:false}],
  'contract/item?id=10':{id:10,name:'MNQH7'}
 });
-test('TradeBook login, OAuth state, identity isolation, renewal, selected account and logout',async t=>{
+const live=()=>({
+ 'account/list':[{id:77,name:'Own'}],'position/list':[{id:301,accountId:77,contractId:10,netPos:0}],
+ 'fill/list':[{id:8,contractId:10,action:'Buy',qty:1,price:90,timestamp:'2026-12-29T03:00:00Z'},{id:9,contractId:10,action:'Sell',qty:1,price:95,timestamp:'2026-12-29T03:05:00Z'}],
+ 'fillPair/list':[{id:60,positionId:301,buyFillId:8,sellFillId:9,qty:1,buyPrice:90,sellPrice:95,active:true}],
+ 'contract/item?id=10':{id:10,name:'MNQH7'}});
+async function setup(t,{life=4800,refresh=true,env={TV_CLIENT_ID:'test-application',TV_CLIENT_SECRET:'synthetic-test-secret'}}={}){
  const {onRequest}=await import('../functions/api/broker.js');
- const rows=fixture(),client='test-application',secret='synthetic-test-secret';
- const env={TV_CLIENT_ID:client,TV_CLIENT_SECRET:secret};
- const cookies={},bodyTokens=[];
- let uid='alpha',deny=false;
- const token=()=> 'fake.'+Buffer.from(JSON.stringify({iss:'https://securetoken.google.com/jp-journal-c7ab9',
-  aud:'jp-journal-c7ab9',sub:uid,exp:Math.floor(Date.now()/1000)+600})).toString('base64url')+'.placeholder';
- const mock=t.mock.method(globalThis,'fetch',async(url,options)=>{
-   if(url.startsWith('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=')){
-     assert.equal(JSON.parse(options.body).idToken,token());
-     return Response.json({users:[{localId:deny?'beta':uid}]});
-   }
+ const x={uid:'alpha',deny:false,now:Date.now(),demo:fixture(),live:live(),access:'synthetic-access',grants:[],renewals:0,renewOK:true,cookies:{},life};
+ t.mock.method(Date,'now',()=>x.now);
+ const token=()=>'fake.'+Buffer.from(JSON.stringify({iss:'https://securetoken.google.com/jp-journal-c7ab9',
+  aud:'jp-journal-c7ab9',sub:x.uid,exp:Math.floor(x.now/1000)+600})).toString('base64url')+'.placeholder';
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+   if(url.startsWith('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='))return Response.json({users:[{localId:x.deny?'beta':x.uid}]});
    if(url==='https://live.tradovateapi.com/auth/oauthtoken'){
-    assert.equal(options.headers['Content-Type'],'application/x-www-form-urlencoded');
-    const b=Object.fromEntries(new URLSearchParams(options.body));bodyTokens.push(b);
-    assert.equal(b.client_id,client);assert.equal(b.client_secret,secret);
-    const first=b.grant_type==='authorization_code';
-    if(first){assert.equal(b.code,'approved-code');assert.equal(b.redirect_uri,endpoint)}
-    else{assert.equal(b.grant_type,'refresh_token');assert.equal(b.refresh_token,'synthetic-refresh')}
-    return Response.json({access_token:'synthetic-access',expires_in:first?90:4800,refresh_token:'synthetic-refresh',refresh_token_expires_in:93600});
+     assert.equal(options.headers['Content-Type'],'application/x-www-form-urlencoded');
+     const b=Object.fromEntries(new URLSearchParams(options.body));x.grants.push(b.grant_type);
+     assert.equal(b.client_id,env.TV_CLIENT_ID);assert.equal(b.client_secret,env.TV_CLIENT_SECRET);
+     if(b.grant_type==='authorization_code'){assert.equal(b.code,'approved-code');assert.equal(b.redirect_uri,endpoint)}
+     else assert.equal(b.refresh_token,'synthetic-refresh');
+     return Response.json({access_token:x.access,expires_in:x.life,...(refresh?{refresh_token:'synthetic-refresh',refresh_token_expires_in:93600}:{})});
    }
-   assert.equal(options.headers.Authorization,'Bearer synthetic-access');
-   assert.equal(options.method,undefined);
-   const prefix='https://demo.tradovateapi.com/v1/';
-   assert.ok(url.startsWith(prefix)&&rows[url.slice(prefix.length)]);
-   return Response.json(rows[url.slice(prefix.length)]);
+   assert.equal(options.headers.Authorization,'Bearer '+x.access);assert.equal(options.method,undefined);
+   const [,mode,path]=url.match(/^https:\/\/(demo|live)\.tradovateapi\.com\/v1\/(.+)$/);
+   if(path==='auth/renewaccesstoken'){
+     x.renewals++;if(!x.renewOK)return Response.json({errorText:'busy'});
+     x.access='synthetic-second';return Response.json({accessToken:x.access,expirationTime:new Date(x.now+4800000).toISOString()});
+   }
+   assert.ok(x[mode][path],mode+' '+path);return Response.json(x[mode][path]);
  });
- async function call(action,extra={},conf=env,source=origin,q=''){
-   const headers={Cookie:Object.entries(cookies).map(x=>x.join('=')).join('; '),Origin:source,'Content-Type':'application/json',Authorization:'Bearer '+token()};
-   const request=new Request(endpoint+q,action?{method:'POST',headers,body:JSON.stringify({action,...extra})}:{headers});
-   const res=await onRequest({request,env:conf});
+ x.call=async(action,extra={},{conf=env,source=origin,q=''}={})=>{
+   const headers={Cookie:Object.entries(x.cookies).map(c=>c.join('=')).join('; '),Origin:source,'Content-Type':'application/json',Authorization:'Bearer '+token()};
+   const res=await onRequest({request:new Request(endpoint+q,action?{method:'POST',headers,body:JSON.stringify({action,...extra})}:{headers}),env:conf});
    for(const item of res.headers.getSetCookie()){
-     const [k,v]=item.split(';')[0].split('=');
      assert.match(item,/Path=\/; HttpOnly; Secure; SameSite=Lax/);
-     if(v)cookies[k]=v;else delete cookies[k];
+     const [k,v]=item.split(';')[0].split('=');if(v)x.cookies[k]=v;else delete x.cookies[k];
    }
    const out=res.status===303?res.headers.get('location'):await res.json();
    assert.doesNotMatch(JSON.stringify(out),/synthetic-|approved-code/);
    return [res.status,out];
- }
- assert.equal((await call(null,{},{}))[1].oauth,false);
- assert.equal((await call('begin',{mode:'demo'},{}))[0],400);
- assert.equal((await call('begin',{mode:'demo'},env,'https://example.org'))[0],403);
- deny=true;assert.equal((await call('begin',{mode:'demo'}))[0],401);deny=false;
- await call('begin',{mode:'demo'});
- assert.match((await call(null,{},env,origin,'?state=bad&code=no'))[1],/result=state/);
+ };
+ x.login=async extra=>{
+   const url=new URL((await x.call('begin',extra))[1].url);
+   return [url,await x.call(null,{},{q:'?code=approved-code&state='+url.searchParams.get('state')})];
+ };
+ return x;
+}
+const both=[{id:'11',mode:'demo'},{id:'77',mode:'live'}];
+test('Sign-in finds Demo and Live accounts, keeps users apart and syncs only chosen accounts',async t=>{
+ const x=await setup(t),{call}=x;
+ assert.equal((await call(null,{},{conf:{}}))[1].oauth,false);
+ assert.equal((await call('begin',{},{conf:{}}))[0],503);
+ assert.equal((await call('token',{token:'whatever-token-here'}))[0],401);
+ assert.equal((await call('begin',{},{source:'https://example.org'}))[0],403);
+ x.deny=true;assert.equal((await call('begin'))[0],401);x.deny=false;
+ await call('begin');assert.match((await call(null,{},{q:'?state=bad&code=no'}))[1],/result=state/);
  assert.equal((await call('complete'))[0],401);
- const login=new URL((await call('begin',{mode:'demo',android:true}))[1].url);
- assert.equal(login.origin+login.pathname,'https://trader.tradovate.com/oauth');
- assert.equal(login.searchParams.get('redirect_uri'),endpoint);
- const callback=await call(null,{},env,origin,'?code=approved-code&state='+login.searchParams.get('state'));
- assert.equal(callback[0],303);assert.match(callback[1],/result=approved&app=android/);
- assert.equal((await call('complete'))[1].accounts.length,2);
- assert.equal((await call('complete'))[0],401);
- assert.doesNotMatch(JSON.stringify(cookies),/synthetic/);
- uid='beta';assert.equal((await call('status'))[1].connected,false);uid='alpha';
- assert.equal((await call('status'))[1].accounts.length,2);assert.equal(bodyTokens.length,2);
- assert.equal((await call('bind',{account:'33',mode:'demo',fee:1}))[0],403);
- const d=(await call('bind',{account:'11',mode:'demo',fee:1}))[1];
- assert.equal(d.rows.length,1);assert.equal(d.pending,0);
- assert.equal(d.rows[0].side,'SHORT');assert.equal(d.rows[0].entry,100);
- assert.deepEqual(d.voided,['53']);
- assert.equal((await call('sync',{account:'22',mode:'demo'}))[0],409);
- assert.equal((await call('sync',{account:'11',mode:'live'}))[0],409);
- const report=await TBLink.normalize(d,specs,1);
- rows['fillPair/list'][0].active=false;
- const cancelled=(await call('sync',{account:'11',mode:'demo'}))[1];
- const change=await TBLink.normalize(cancelled,specs,1);
- assert.throws(()=>TBLink.merge(report.rows,change),/撤销/);
- rows['fillPair/list'][0].active=true;rows['fill/list'][0].accountId=22;
- assert.equal((await call('sync',{account:'11',mode:'demo'}))[0],422);
- assert.equal((await call('exit'))[0],200);
- assert.deepEqual(cookies,{});
+ const [login,back]=await x.login({popup:true});
+ assert.equal(login.origin+login.pathname,'https://trader.tradovate.com/oauth');assert.equal(login.searchParams.get('redirect_uri'),endpoint);
+ assert.equal(back[0],303);assert.equal(back[1],origin+'/connect/done.html?result=approved');
+ const found=(await call('complete'))[1].choices;
+ assert.deepEqual(found.map(a=>[a.id,a.mode]),[['11','demo'],['22','demo'],['77','live']]);
+ assert.equal((await call('complete'))[0],401);assert.doesNotMatch(JSON.stringify(x.cookies),/synthetic/);
+ assert.equal((await call('sync'))[0],409);
+ x.uid='beta';assert.equal((await call('status'))[1].connected,false);x.uid='alpha';
+ assert.equal((await call('status'))[1].choices.length,3);
+ assert.equal((await call('bind',{accounts:[{id:'33',mode:'demo'}],fee:1}))[0],403);
+ assert.equal((await call('bind',{accounts:[{id:'11',mode:'live'}],fee:1}))[0],403);
+ assert.equal((await call('bind',{accounts:[],fee:1}))[0],422);
+ assert.equal((await call('bind',{accounts:both,fee:1}))[1].accounts.length,2);
+ assert.deepEqual((await call('status'))[1].accounts.map(a=>a.name),['Test A','Own']);
+ const {reports}=(await call('sync'))[1];
+ assert.deepEqual(reports.map(r=>[r.mode,r.rows.length,r.pending]),[['demo',1,0],['live',1,0]]);
+ assert.equal(reports[0].rows[0].side,'SHORT');assert.deepEqual(reports[0].voided,['53']);
+ const n=await TBLink.normalize(reports[0],specs,1);assert.equal(n.rows[0].symbol,'MNQ');
+ x.demo['fill/list'][0].accountId=22;
+ const partly=(await call('sync'))[1].reports;
+ assert.ok(partly[0].error);assert.equal(partly[1].rows.length,1);
+ x.now+=4700000;x.demo=fixture();assert.equal((await call('sync'))[0],200);assert.deepEqual(x.grants,['authorization_code','refresh_token']);
+ assert.equal((await call('exit'))[0],200);assert.deepEqual(x.cookies,{});
  assert.equal((await call('status'))[1].connected,false);
- mock.mock.restore();
 });
-
+test('Only Demo available still connects; full-page return works on Android',async t=>{
+ const x=await setup(t);x.live['account/list']=[];
+ const [,back]=await x.login({android:true});
+ assert.match(back[1],/\/\?connect=tradovate&result=approved&app=android$/);
+ assert.deepEqual((await x.call('complete'))[1].choices.map(a=>a.mode),['demo','demo']);
+});
 test('Without a refresh token the session renews early, survives a failed renewal and still expires',async t=>{
- const {onRequest}=await import('../functions/api/broker.js');
- const rows=fixture(),env={TV_CLIENT_ID:'test-application',TV_CLIENT_SECRET:'synthetic-test-secret'},cookies={};
- let life=600,renewals=0,broken=true,current='first-access',now=Date.now();
- t.mock.method(Date,'now',()=>now);
- const token=()=>'fake.'+Buffer.from(JSON.stringify({iss:'https://securetoken.google.com/jp-journal-c7ab9',
-  aud:'jp-journal-c7ab9',sub:'alpha',exp:Math.floor(now/1000)+600})).toString('base64url')+'.placeholder';
- t.mock.method(globalThis,'fetch',async(url,options)=>{
-   if(url.startsWith('https://identitytoolkit'))return Response.json({users:[{localId:'alpha'}]});
-   if(url==='https://live.tradovateapi.com/auth/oauthtoken')return Response.json({access_token:current,expires_in:life});
-   assert.equal(options.headers.Authorization,'Bearer '+current);
-   const path=url.slice('https://demo.tradovateapi.com/v1/'.length);
-   if(path==='auth/renewaccesstoken'){
-     renewals++;
-     if(broken)return Response.json({errorText:'busy'});
-     current='second-access';
-     return Response.json({accessToken:current,expirationTime:new Date(now+4800000).toISOString()});
-   }
-   return Response.json(rows[path]);
- });
- async function call(action,extra={},q=''){
-   const headers={Cookie:Object.entries(cookies).map(x=>x.join('=')).join('; '),Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token()};
-   const res=await onRequest({request:new Request(endpoint+q,action?{method:'POST',headers,body:JSON.stringify({action,...extra})}:{headers}),env});
-   for(const item of res.headers.getSetCookie()){const [k,v]=item.split(';')[0].split('=');if(v)cookies[k]=v;else delete cookies[k]}
-   return [res.status,res.status===303?null:await res.json()];
- }
- const login=new URL((await call('begin',{mode:'demo'}))[1].url);
- await call(null,{},'?code=approved-code&state='+login.searchParams.get('state'));
- assert.equal((await call('complete'))[1].accounts.length,2);
- assert.equal((await call('bind',{account:'11',mode:'demo',fee:1}))[1].rows.length,1);
- assert.equal(renewals,1);assert.equal(current,'first-access');
- broken=false;
- assert.equal((await call('sync',{account:'11',mode:'demo'}))[1].rows.length,1);
- assert.equal(current,'second-access');assert.equal(renewals,2);
- now+=3600000;
- assert.equal((await call('sync',{account:'11',mode:'demo'}))[0],200);assert.equal(renewals,2);
- now+=4800000;
- assert.equal((await call('sync',{account:'11',mode:'demo'}))[0],401);
+ const x=await setup(t,{refresh:false,life:600});x.renewOK=false;
+ await x.login({popup:true});await x.call('complete');
+ assert.equal((await x.call('bind',{accounts:both,fee:1}))[0],200);
+ assert.ok(x.renewals);assert.equal(x.access,'synthetic-access');
+ x.renewOK=true;assert.equal((await x.call('sync'))[1].reports.length,2);assert.equal(x.access,'synthetic-second');
+ const n=x.renewals;x.now+=3600000;assert.equal((await x.call('sync'))[0],200);assert.equal(x.renewals,n);
+ x.now+=4800000;assert.equal((await x.call('sync'))[0],401);
+});
+test('The same trade from the desktop upload and web sign-in is stored once',async()=>{
+ const row={id:'tv-a',symbol:'MNQ',side:'LONG',qty:1,entry:1,exit:2,account:'LFE-1',brokerAccount:'LFE-1',brokerMode:'nt',entryDate:'2026-12-29T02:00:00.100Z',exitDate:'2026-12-29T02:05:00.100Z'};
+ require('../inbox.js');
+ const web={...row,id:'tv-b',brokerAccount:'11',brokerMode:'demo',entryDate:'2026-12-29T02:00:00.900Z'};
+ assert.equal(TBInbox.merge([row],[web]).fresh.length,0);
+ assert.equal(TBInbox.merge([{...web,id:'tv-c'}],[web]).fresh.length,1);
+ assert.equal(TBInbox.merge([],[web],['tv-b']).fresh.length,0);
 });
