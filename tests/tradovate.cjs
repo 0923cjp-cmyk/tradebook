@@ -45,9 +45,9 @@ test('TradeBook login, OAuth state, identity isolation, renewal, selected accoun
      assert.equal(JSON.parse(options.body).idToken,token());
      return Response.json({users:[{localId:deny?'beta':uid}]});
    }
-   if(url==='https://live.tradovateapi.com/v1/auth/oauthtoken'){
-    assert.equal(options.headers['Content-Type'],'application/json');
-    const b=JSON.parse(options.body);bodyTokens.push(b);
+   if(url==='https://live.tradovateapi.com/auth/oauthtoken'){
+    assert.equal(options.headers['Content-Type'],'application/x-www-form-urlencoded');
+    const b=Object.fromEntries(new URLSearchParams(options.body));bodyTokens.push(b);
     assert.equal(b.client_id,client);assert.equal(b.client_secret,secret);
     const first=b.grant_type==='authorization_code';
     if(first){assert.equal(b.code,'approved-code');assert.equal(b.redirect_uri,endpoint)}
@@ -108,4 +108,44 @@ test('TradeBook login, OAuth state, identity isolation, renewal, selected accoun
  assert.deepEqual(cookies,{});
  assert.equal((await call('status'))[1].connected,false);
  mock.mock.restore();
+});
+
+test('Without a refresh token the session renews early, survives a failed renewal and still expires',async t=>{
+ const {onRequest}=await import('../functions/api/broker.js');
+ const rows=fixture(),env={TV_CLIENT_ID:'test-application',TV_CLIENT_SECRET:'synthetic-test-secret'},cookies={};
+ let life=600,renewals=0,broken=true,current='first-access',now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ const token=()=>'fake.'+Buffer.from(JSON.stringify({iss:'https://securetoken.google.com/jp-journal-c7ab9',
+  aud:'jp-journal-c7ab9',sub:'alpha',exp:Math.floor(now/1000)+600})).toString('base64url')+'.placeholder';
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+   if(url.startsWith('https://identitytoolkit'))return Response.json({users:[{localId:'alpha'}]});
+   if(url==='https://live.tradovateapi.com/auth/oauthtoken')return Response.json({access_token:current,expires_in:life});
+   assert.equal(options.headers.Authorization,'Bearer '+current);
+   const path=url.slice('https://demo.tradovateapi.com/v1/'.length);
+   if(path==='auth/renewaccesstoken'){
+     renewals++;
+     if(broken)return Response.json({errorText:'busy'});
+     current='second-access';
+     return Response.json({accessToken:current,expirationTime:new Date(now+4800000).toISOString()});
+   }
+   return Response.json(rows[path]);
+ });
+ async function call(action,extra={},q=''){
+   const headers={Cookie:Object.entries(cookies).map(x=>x.join('=')).join('; '),Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token()};
+   const res=await onRequest({request:new Request(endpoint+q,action?{method:'POST',headers,body:JSON.stringify({action,...extra})}:{headers}),env});
+   for(const item of res.headers.getSetCookie()){const [k,v]=item.split(';')[0].split('=');if(v)cookies[k]=v;else delete cookies[k]}
+   return [res.status,res.status===303?null:await res.json()];
+ }
+ const login=new URL((await call('begin',{mode:'demo'}))[1].url);
+ await call(null,{},'?code=approved-code&state='+login.searchParams.get('state'));
+ assert.equal((await call('complete'))[1].accounts.length,2);
+ assert.equal((await call('bind',{account:'11',mode:'demo',fee:1}))[1].rows.length,1);
+ assert.equal(renewals,1);assert.equal(current,'first-access');
+ broken=false;
+ assert.equal((await call('sync',{account:'11',mode:'demo'}))[1].rows.length,1);
+ assert.equal(current,'second-access');assert.equal(renewals,2);
+ now+=3600000;
+ assert.equal((await call('sync',{account:'11',mode:'demo'}))[0],200);assert.equal(renewals,2);
+ now+=4800000;
+ assert.equal((await call('sync',{account:'11',mode:'demo'}))[0],401);
 });

@@ -1,4 +1,4 @@
-import {accounts,check,exchange,LinkError,snapshot} from '../../lib/tradovate.js';
+import {accounts,check,exchange,LinkError,renew,snapshot} from '../../lib/tradovate.js';
 
 const site='https://tradebook-journal-d5n.pages.dev',callback=site+'/api/broker';
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
@@ -138,6 +138,10 @@ export async function onRequest({request:req,env}){
       s={...s,refresh:undefined,refreshUntil:undefined,...pair};rotated=true;
     }
     check(s.until>Date.now(),expired,401);
+    if(s.kind==='site'&&!s.refresh&&s.until<=Date.now()+900000){
+      // Renew early. A temporary failure must not end a session that is still valid.
+      try{s={...s,...await renew(s)};rotated=true}catch{}
+    }
     let response;
     if(action==='status'&&s.account){
       response=send({connected:true,mode:s.mode,account:s.account,fee:s.fee});
