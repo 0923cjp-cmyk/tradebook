@@ -110,8 +110,10 @@
       $('exit').hidden=step==='home';$('old').hidden=step!=='home';
       $('exit').textContent=step==='active'?'断开连接':'取消连接';
       $('web').hidden=!managed||!isSite;
-      $('other').hidden=!isSite||!protocol;
-      $('host').hidden=isSite;
+      // Developer keys are not something a trader has. Offer web sign-in only once the site itself holds them.
+      const usable=managed||step!=='home';
+      $('brand').hidden=!usable;$('other').hidden=!isSite||!protocol||!managed;$('host').hidden=true;
+      $('more-name').textContent=usable?'Tradovate 网页登录与其他方式':'Rithmic 与旧版程序';
       $('keys').querySelector('summary').textContent=managed?'已有只读令牌':'已有 Tradovate 应用授权';
       $('method').closest('label').hidden=managed;
       if(managed){$('method').value='token';$('method').onchange()}
