@@ -1,20 +1,28 @@
-# 在 Windows 电脑连接 Tradovate
+# Tradovate 自动同步（考核、资金与个人账户）
 
-1. 启动 **NinjaTrader 8 桌面版**，在启动窗口输入 Tradovate 用户名、密码并点 **Log In**。如果没有安装，先去 [NinjaTrader 官方下载页](https://account.ninjatrader.com/download)。选择能看到目标账户的环境，在控制中心的 Accounts 核对账户。请勿用本地 Sim101 代替考核账户。
-2. 下载 [TradeBookLink.zip](https://tradebook-journal-d5n.pages.dev/ninjatrader/TradeBookLink.zip)，保留压缩包。在 NinjaTrader Control Center 选择 **Tools → Import → NinjaScript Add-On**，选中 ZIP。若出现覆盖其他脚本的提示，请取消。若没有新菜单，请重启软件。
-3. **New → TradeBook**，选定一个账户，点「连接 TradeBook」。使用默认浏览器打开的正式日志，按需用 Google 登录 TradeBook，允许访问本地网络。检查账户名、费用后点「绑定并同步」。浏览器中的日志不会要求填写交易密码。
-4. 保持插件打开。电脑日志页在前台时每分钟读取一次，也可点「立即同步」。手机上用相同的 Google 账号登录 TradeBook，刷新即可查看已写入的记录。
-5. 要断开，点「断开连接」并在插件窗口点「停止共享」或关闭窗口。关闭窗口不会清空交易。刷新电脑上的日志或 12 小时后，请从插件重新连接。
+只需设置一次。之后每次打开 NinjaTrader，所选账户的成交会自动上传到 TradeBook，电脑和手机都能看到，日志网页不必开着。
 
-## 范围与核对
+1. 在 Windows 电脑启动 **NinjaTrader 8**，用 Tradovate 用户名和密码登录（Lucid、Apex 等考核账户使用公司发的那组），在 Accounts 里核对账户。没有安装可从 [NinjaTrader 官方下载页](https://account.ninjatrader.com/download) 下载。
+2. 下载 [TradeBookLink.zip](https://0923cjp-cmyk.github.io/tradebook/ninjatrader/TradeBookLink.zip)，不用解压。在 Control Center 选择 **Tools → Import → NinjaScript Add-On**，选中 ZIP。从旧版升级时，允许覆盖 TradeBookLink；若提示覆盖其他脚本，请取消。
+3. 打开 **New → TradeBook**，勾选账户，点「连接 TradeBook」。在打开的网页用 Google 登录日志，允许访问本地网络，点「确认连接」。
 
-- 仅取所选账户在当前桌面会话可见的期货成交及持仓。用先进先出配对，部分平仓可以生成多条记录。未平仓数量单独列出。导入不会发出订单。首次使用建议用模拟账户对照平台成交。
-- 优先使用执行记录中的佣金。配对两端费用合计为零时，按绑定时填写的每手往返费用估算。平台提供的佣金可能未含交易所费用。
-- 本次会话之前的历史记录请通过平台报表导入。遇到隔夜仓造成的数量差异、未知合约或数据冲突会暂停。断开后平台若有更正，请手动核对已入账记录。请避免用不同来源交叉导入同一天的成交。
-- 插件仅监听电脑本机的随机端口。配对链接有效期间可读取所选账户的成交，请勿转发。只有确认绑定后才会向所登录的日志写入新记录。
+断开：在网页「成交同步」里点「断开这台电脑」，或在插件窗口点「停止并忘记此电脑」。已有交易都会保留。
 
-## 安装排查
+## 工作方式
 
-若 ZIP 无法导入，可先检查 NinjaScript Editor 是否已有编译错误。也可在未安装过本插件的前提下，把 [TradeBookLink.cs](AddOns/TradeBookLink.cs) 放入系统「文档」目录下的 `NinjaTrader 8\bin\Custom\AddOns`。打开 **New → NinjaScript Editor**，按 F5 编译，通过后重启。请勿重复安装同一脚本。
+- 插件约每 15 秒检查一次，只上传新增或变化的成交。断网或重启后会补传 NinjaTrader 仍能看到的成交。整天没打开 NinjaTrader 的日子，请导入当天报表补齐。
+- 按先进先出配对，部分平仓会生成多条记录。成交与持仓对不上时，该合约当天不写入，并在网页提示。
+- 已有记录不会被改动，笔记和截图保留。手工录入或报表导入过的同一笔不会重复添加。删除的同步记录不会再次出现。
+- 优先使用平台佣金，没有时按连接时填写的每手往返费用计算。平台佣金可能未含交易所费用。
 
-[Tradovate 登录说明](https://ninjatrader.com/tradovate-to-ninjatrader-login/) · [考核账户登录说明](https://prop.ninjatrader.com/tradovate-prop-to-ninjatrader-login/) · [TradeBook 成交同步](https://tradebook-journal-d5n.pages.dev/?connect=tradovate)
+## 安全
+
+- 不读取券商密码，不调用任何下单方法。
+- 配对只在本机 127.0.0.1 进行，配对链接 15 分钟内有效且只能使用一次，请勿转发。
+- 插件用 Windows DPAPI 加密保存日志的登录状态，只有当前 Windows 用户能解密。它具有与您登录网页相同的日志权限，请只在自己的电脑上使用。
+
+## 测试
+
+`node --test tests/*.cjs`。装有 mono 时，会编译实际发布的插件代码，在模拟的 NinjaTrader 和云端上跑完整流程。尚未在真实 NinjaTrader 和真实账户上验证，首次使用请对照平台成交核对。
+
+若 ZIP 无法导入，先检查 NinjaScript Editor 是否已有编译错误，或把 [TradeBookLink.cs](AddOns/TradeBookLink.cs) 放入「文档」下的 `NinjaTrader 8\bin\Custom\AddOns`，在 **New → NinjaScript Editor** 按 F5 编译。

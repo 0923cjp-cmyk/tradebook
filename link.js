@@ -112,7 +112,6 @@
       $('web').hidden=!managed||!isSite;
       $('other').hidden=!isSite||!protocol;
       $('host').hidden=isSite;
-      $('desktop').hidden=!!managed||!isSite;
       $('keys').querySelector('summary').textContent=managed?'已有只读令牌':'已有 Tradovate 应用授权';
       $('method').closest('label').hidden=managed;
       if(managed){$('method').value='token';$('method').onchange()}
@@ -235,7 +234,9 @@
     document.getElementById('btn-sync').onclick=open;
     home();
     if(target==='tradovate'||target==='ninjatrader'){
-      open();const clean=new URL(location.href);clean.searchParams.delete('connect');clean.searchParams.delete('result');
+      const more=document.getElementById('link-more');if(more)more.open=!!flag||!!nt;
+      if(!url.hash.startsWith('#pair='))open();
+      const clean=new URL(location.href);clean.searchParams.delete('connect');clean.searchParams.delete('result');
       history.replaceState(null,'',clean);
     }
     if(!isSite)return {pause};
