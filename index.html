@@ -1856,8 +1856,8 @@
 <link rel="stylesheet" href="journal.css?v=jp5">
 <link rel="stylesheet" href="glass.css?v=jp5">
 <link rel="stylesheet" href="ticket.css?v=jp5">
-<link rel="stylesheet" href="link.css?v=auto1">
-<script src="link.js?v=auto2"></script><script src="inbox.js?v=auto1"></script>
+<link rel="stylesheet" href="link.css?v=web1">
+<script src="link.js?v=web1"></script><script src="inbox.js?v=web1"></script>
 </head>
 <body>
 
@@ -3214,20 +3214,60 @@
 </div>
 
 <dialog id="sync-box" class="sheet" aria-labelledby="link-head">
-  <div class="modal-header"><h2 id="link-head">成交同步</h2><button class="plain" id="link-close" aria-label="关闭">✕</button></div>
+  <div class="modal-header"><h2 id="link-head">连接账户</h2><button class="plain" id="link-close" aria-label="关闭">✕</button></div>
   <div class="link-content">
-    <section id="auto">
-      <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8m0-4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/></svg></span><div><b>Tradovate 自动同步</b><small>考核、资金与个人账户 · 只读</small></div><span id="auto-pill" class="auto-pill">未连接</span></div>
-      <p id="auto-info" class="auto-info" role="status" hidden></p>
-      <div id="auto-off">
-        <p>只需设置一次。之后每次打开 NinjaTrader，成交会自动进入日志，手机上也能看到。</p>
+    <p id="web-info" class="auto-info" role="status" hidden></p>
+    <section id="pick">
+      <input id="pick-search" class="form-input" type="search" placeholder="搜索考核公司" aria-label="搜索考核公司" autocomplete="off">
+      <div id="pick-list"></div>
+      <p id="pick-none" hidden>没有找到这家公司。只要账户在 Tradovate 上，就可以连接。</p>
+      <button type="button" class="text-link" id="pick-other">我的公司不在列表里</button>
+      <button type="button" class="btn" id="pick-back" hidden>返回已连接的账户</button>
+    </section>
+    <section id="firm" hidden>
+      <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 15l6-6m-2-3 2-2a4 4 0 0 1 6 6l-3 3M6 11l-3 3a4.25 4.25 0 0 0 6 6l3-3"/></svg></span><div><b id="firm-name"></b><small>通过 Tradovate 连接 · 只读</small></div></div>
+      <div id="firm-web" hidden>
+        <p>将打开 Tradovate 官网登录窗口。登录后自动找出您的 Live 和 Demo 账户。密码只在 Tradovate 页面输入，这里看不到。</p>
+        <button type="button" class="btn primary" id="web-login" data-web>用 Tradovate 登录</button>
+      </div>
+      <p id="firm-pending" class="auto-info" hidden>网页直接登录需要 Tradovate 批准本站后才能开通。现在请用 NinjaTrader 自动同步，设置一次即可。</p>
+      <details id="firm-plugin">
+        <summary>用 NinjaTrader 8 自动同步</summary>
         <ol>
           <li>在 Windows 电脑打开 <b>NinjaTrader 8</b>，用 Lucid 等公司提供的 <b>Tradovate 用户名和密码</b>登录。<a href="https://account.ninjatrader.com/download" target="_blank" rel="noopener noreferrer">下载 NinjaTrader ↗</a></li>
           <li>下载插件，不用解压。在控制中心点 <b>Tools → Import → NinjaScript Add-On</b>，选择这个 ZIP。</li>
           <li>点 <b>New → TradeBook</b>，再点「连接 TradeBook」，在打开的网页里确认。</li>
         </ol>
         <a class="btn primary" id="auto-plugin" href="ninjatrader/TradeBookLink.zip" download>下载同步插件</a>
-      </div>
+      </details>
+      <button type="button" class="btn" id="firm-back">返回</button>
+      <small><a href="privacy.html" target="_blank">隐私政策</a> · <a href="terms.html" target="_blank">使用条款</a></small>
+    </section>
+    <section id="web-wait" hidden>
+      <div class="web-spin"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 15l6-6m-2-3 2-2a4 4 0 0 1 6 6l-3 3M6 11l-3 3a4.25 4.25 0 0 0 6 6l3-3"/></svg></span></div>
+      <h3>正在连接 Tradovate</h3>
+      <p id="wait-text"></p>
+      <small>已等待 <span id="wait-time">0:00</span></small>
+      <button type="button" class="btn" id="wait-cancel">取消</button>
+    </section>
+    <section id="web-choose" hidden>
+      <h3>选择要同步的账户</h3>
+      <div id="choose-list"></div>
+      <label>每手往返手续费（美元）<input id="web-fee" class="form-input" type="number" min="0" max="1000" step="any" value="0"></label>
+      <button type="button" class="btn primary" id="web-bind" data-web>开始同步</button>
+    </section>
+    <section id="web-active" hidden>
+      <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 15l6-6m-2-3 2-2a4 4 0 0 1 6 6l-3 3M6 11l-3 3a4.25 4.25 0 0 0 6 6l3-3"/></svg></span><div><b>Tradovate</b><small>网页登录 · 只读</small></div><span id="web-pill" class="auto-pill">读取中</span></div>
+      <p id="web-when">正在读取成交…</p>
+      <div id="web-numbers" class="auto-numbers"></div>
+      <div id="web-names" class="auto-chips"></div>
+      <ul id="web-issues" class="auto-info error" hidden></ul>
+      <button type="button" class="btn primary" id="web-now" data-web>立即同步</button>
+      <button type="button" class="btn" id="web-exit" data-web>断开 Tradovate</button>
+    </section>
+    <section id="auto" hidden>
+      <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8m0-4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/></svg></span><div><b>NinjaTrader 自动同步</b><small>电脑上传 · 只读</small></div><span id="auto-pill" class="auto-pill">未连接</span></div>
+      <p id="auto-info" class="auto-info" role="status" hidden></p>
       <div id="auto-confirm" hidden>
         <p>把这台电脑连接到日志 <b id="auto-user"></b></p>
         <div id="auto-list" class="auto-chips"></div>
@@ -3246,54 +3286,13 @@
         <button class="btn" id="auto-off-now">断开这台电脑</button>
       </div>
     </section>
-    <details id="link-more"><summary id="link-more-name">Rithmic 与旧版程序</summary>
-    <div class="link-title" id="link-brand" hidden><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 15l6-6m-2-3 2-2a4 4 0 0 1 6 6l-3 3M6 11l-3 3a4.25 4.25 0 0 0 6 6l3-3"/></svg></span><div><b>Tradovate</b><small id="link-label">只读连接</small></div><span id="link-pill">未连接</span></div>
-    <p id="link-info" aria-live="polite" hidden></p>
-    <div id="link-home" hidden>
-      <section id="link-web" hidden>
-        <label>交易环境<select class="form-select" id="link-env"><option value="demo">模拟 / 考核 · Demo</option><option value="live">实盘 · Live</option></select></label>
-        <p>前往 Tradovate 官网登录并授权，返回后选择要同步的账户。</p>
-        <button class="btn primary" id="link-authorize">连接 Tradovate ↗</button>
-      </section>
-      <div id="link-other" hidden>
-        <details id="link-keys">
-          <summary>已有 Tradovate 应用授权</summary>
-          <p>仅适用于持有个人 OAuth 应用或只读令牌的用户。请勿填写交易密码。</p>
-          <label>交易环境<select class="form-select" id="link-personal-env"><option value="demo">模拟 / 考核 · Demo</option><option value="live">实盘 · Live</option></select></label>
-          <label>授权方式<select class="form-select" id="link-method"><option value="app">个人 OAuth 应用</option><option value="token">只读访问令牌</option></select></label>
-          <div id="link-id-field"><small>应用回调地址</small><code>https://tradebook-journal-d5n.pages.dev/api/broker</code>
-          <input class="form-input" id="link-id" aria-label="Client ID" autocomplete="off" placeholder="Client ID"></div>
-          <input class="form-input" id="link-token" type="password" aria-label="只读令牌" placeholder="Access Token" autocomplete="off" hidden>
-          <button id="link-personal" class="btn">前往 Tradovate 授权 ↗</button>
-        </details>
-      </div>
-      <a id="link-host" class="btn" href="https://tradebook-journal-d5n.pages.dev/?connect=tradovate" hidden>前往正式站连接 Tradovate ↗</a>
-    </div>
-    <div id="link-complete" hidden>
-      <p>个人应用授权成功。输入该应用的密钥完成验证，仅用于本次令牌交换。</p>
-      <input class="form-input" type="password" placeholder="Client Secret" id="link-secret" aria-label="个人应用密钥" autocomplete="off">
-      <button class="btn primary" id="link-finish">读取账户</button>
-    </div>
-    <div id="link-choose" hidden>
-      <label>交易账户<select id="link-account" class="form-select"></select></label>
-      <label>每手往返手续费（美元）<input id="link-fee" class="form-input" type="number" min="0" max="1000" step="any" value="0"></label>
-      <small id="link-scope"></small>
-      <p>仅新增已配对的平仓记录，不覆盖原有笔记和截图。</p>
-      <button id="link-bind" class="btn primary">绑定并同步</button>
-    </div>
-    <section id="link-active" hidden>
-      <b id="link-name"></b><div id="link-metrics"></div>
-      <p id="link-update" aria-live="polite"></p>
-      <button class="btn primary" id="link-now">立即同步</button>
-    </section>
-    <button class="btn" id="link-exit" hidden>断开连接</button>
+    <button type="button" class="btn" id="add-account" hidden>连接其他账户</button>
     <details id="link-old">
       <summary>Rithmic 与原版 Windows 程序</summary>
       <p><a href="https://github.com/0923cjp-cmyk/tradebook/archive/refs/heads/main.zip">下载 Windows 程序</a> · <a href="https://github.com/0923cjp-cmyk/tradebook/tree/main/sync" target="_blank" rel="noopener">安装说明</a></p>
       <input id="sync-key" class="form-input" type="password" autocomplete="off" placeholder="32 位临时配对码">
       <p id="sync-info" role="status">未连接</p>
       <button id="sync-start" class="btn primary">开始同步</button><button class="btn" id="sync-stop">停止</button>
-    </details>
     </details>
   </div>
 </dialog>
@@ -3818,7 +3817,7 @@
     clearTimeout(session?.timer);
     session = null;
     $('sync-info').textContent = message;
-    $('sync-state').hidden=true;
+    window.TBPanel?.light('local',false);
   }
 
   function parseRow(row, source) {
@@ -3862,7 +3861,7 @@
         if (session!==s) return;
         $('sync-info').textContent = data.source+' · '+new Date().toLocaleTimeString()+
           ' · 新增 '+fresh.length+' 条 · 未平 '+data.pending+' 手';
-        $('sync-state').hidden=false;
+        window.TBPanel?.light('local',true);
         s.timer = setTimeout(()=>pollFeed(s),60000);
       });
       queue = job.catch(()=>{});
@@ -3923,19 +3922,16 @@
       });
       queue=job.catch(()=>{});
     },()=>{});
-    brokerLink=TBLink.start({
-      owner:currentUser.uid,specs:CONTRACT_SPECS,notify:msg=>showToast(msg,'error'),
-      beforeBind:()=>stopFeed('未连接'),
-      append:(report,active)=>addTrades(old=>TBLink.merge(old,report),active)
-    });
     inbox=window.TBInbox?.start({owner:currentUser.uid,store:storage(),specs:CONTRACT_SPECS,
       getTrades:()=>trades,append:addTrades,notify:showToast});
+    brokerLink=TBLink.start({owner:currentUser.uid,specs:CONTRACT_SPECS,append:addTrades,
+      ignored:()=>inbox?.ignored()||[],notify:showToast});
     $('sync-stop').onclick=()=>stopFeed('已停止');
     $('sync-start').onclick=()=>{
       const key=$('sync-key').value.trim();
       if (!/^[A-Za-z0-9_-]{32}$/.test(key)) { $('sync-info').textContent='请输入完整的 32 位配对码'; return; }
       $('sync-key').value='';
-      brokerLink?.pause();stopFeed('连接中');
+      stopFeed('连接中');
       session={key,owner:currentUser.uid};
       pollFeed(session);
     };
@@ -6160,7 +6156,6 @@
           return;
         }
         if(session)stopFeed('已暂停同步，请在导入后重新连接');
-        brokerLink?.pause();
         status('正在保存并核对云端版本…');
         const next=p.b?p.rows:trades.concat(p.rows);
         const active=()=>p.version===generation&&p.owner===currentUser.uid&&plan===p&&!problems.size;

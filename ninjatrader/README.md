@@ -1,5 +1,7 @@
 # Tradovate 自动同步（考核、资金与个人账户）
 
+入口：日志左侧「成交同步」→ 选择公司 → 用 NinjaTrader 8 自动同步。
+
 只需设置一次。之后每次打开 NinjaTrader，所选账户的成交会自动上传到 TradeBook，电脑和手机都能看到，日志网页不必开着。
 
 1. 在 Windows 电脑启动 **NinjaTrader 8**，用 Tradovate 用户名和密码登录（Lucid、Apex 等考核账户使用公司发的那组），在 Accounts 里核对账户。没有安装可从 [NinjaTrader 官方下载页](https://account.ninjatrader.com/download) 下载。

@@ -93,174 +93,189 @@
   }
   root.TBLink={desktop,normalize,merge};
   if(typeof document==='undefined')return;
-  const url=new URL(location.href);
-  let nt=url.searchParams.get('connect')==='ninjatrader'&&url.hash.match(/^#nt=(\d{4,5})\.([a-f0-9]{64})$/);
-  if(url.hash.startsWith('#nt='))history.replaceState(null,'',url.pathname+url.search);
-  const $=id=>document.getElementById('link-'+id);
-  root.TBLink.start=({owner,specs,append,beforeBind,notify})=>{
-    const box=document.getElementById('sync-box'),dot=document.getElementById('sync-state');
-    const isSite=location.origin===site,android=url.searchParams.get('app')==='android';
-    const target=url.searchParams.get('connect'), flag=url.searchParams.get('result');
-    let timer,active=null,loading=false,mode,managed=false,protocol=0;
-    const open=()=>{if(!box.open)box.showModal()};
-    const info=(msg='',error=false)=>{ $('info').hidden=!msg;$('info').textContent=msg;$('info').classList.toggle('error',error) };
-    const show=(step,label,pill)=>{
-      for(const view of ['home','choose','active','complete'])$(view).hidden=view!==step;
-      $('label').textContent=label;$('pill').textContent=pill;$('pill').classList.toggle('live',step==='active');
-      $('exit').hidden=step==='home';$('old').hidden=step!=='home';
-      $('exit').textContent=step==='active'?'断开连接':'取消连接';
-      $('web').hidden=!managed||!isSite;
-      // Developer keys are not something a trader has. Offer web sign-in only once the site itself holds them.
-      const usable=managed||step!=='home';
-      $('brand').hidden=!usable;$('other').hidden=!isSite||!protocol||!managed;$('host').hidden=true;
-      $('more-name').textContent=usable?'Tradovate 网页登录与其他方式':'Rithmic 与旧版程序';
-      $('keys').querySelector('summary').textContent=managed?'已有只读令牌':'已有 Tradovate 应用授权';
-      $('method').closest('label').hidden=managed;
-      if(managed){$('method').value='token';$('method').onchange()}
-    };
-    function home(){show('home','只读连接','未连接')}
+  const url=new URL(location.href),$=id=>document.getElementById(id);
+  // All of these run accounts on Tradovate. The sign-in is the same for each of them.
+  const FIRMS=['Lucid Trading','Apex Trader Funding','Tradeify','Take Profit Trader','MyFundedFutures','TradeDay',
+    'Elite Trader Funding','FundedNext Futures','FTMO Futures','E8 Futures','The Trading Pit Futures','个人 Tradovate 账户'];
+  const HUES=['#6d4aed','#2563eb','#0f9f78','#d9641e','#c2417c','#0e7f9b'];
+
+  // Decides which part of the dialog is visible. Both connection types report here.
+  root.TBPanel=(()=>{
+    const state={auto:false,pair:false,web:'none',firm:'',adding:false,oauth:false},lights={};
+    function draw(){
+      const linked=state.auto||state.web==='active',picking=!state.pair&&!['wait','choose'].includes(state.web)&&!state.firm&&(!linked||state.adding);
+      $('auto').hidden=!(state.auto||state.pair)||['wait','choose'].includes(state.web)||picking||!!state.firm;
+      $('pick').hidden=!picking;
+      $('firm').hidden=!state.firm||['wait','choose'].includes(state.web)||state.pair;
+      $('web-wait').hidden=state.web!=='wait';$('web-choose').hidden=state.web!=='choose';
+      $('web-active').hidden=state.web!=='active'||picking||!!state.firm||state.pair;
+      $('add-account').hidden=!linked||picking||!!state.firm||state.pair||['wait','choose'].includes(state.web);
+      $('pick-back').hidden=!linked;
+      $('link-old').hidden=!picking;
+      $('firm-name').textContent=state.firm;
+      $('firm-web').hidden=!state.oauth;$('firm-plugin').open=!state.oauth;$('firm-pending').hidden=state.oauth;
+      $('link-head').textContent=picking?'连接账户':'成交同步';
+    }
+    return {state,set(next){Object.assign(state,next);draw()},
+      light(kind,on){lights[kind]=on;$('sync-state').hidden=!Object.values(lights).some(Boolean)}};
+  })();
+  const panel=root.TBPanel;
+
+  root.TBLink.start=({owner,specs,append,ignored,notify})=>{
+    const box=$('sync-box'),isSite=location.origin===site,android=url.searchParams.get('app')==='android';
+    const target=url.searchParams.get('connect'),flag=url.searchParams.get('result');
+    let active=null,timer,loading=false,popup=null,ticker,closed=false;
+    const el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
+    const say=(msg='',error=false)=>{const n=$('web-info');n.hidden=!msg;n.textContent=msg;n.classList.toggle('error',error)};
     const api=async(action,extra={})=>{
-      valid(isSite,'请从正式站连接。');
       const user=firebase.auth().currentUser;
       valid(user&&user.uid===owner,'登录已变化，请刷新。');
-      const res=await fetch('/api/broker',action?{method:'POST',cache:'no-store',redirect:'error',
-        signal:AbortSignal.timeout(44000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},
-        body:JSON.stringify({action,...extra})}:{cache:'no-store',signal:AbortSignal.timeout(10000)});
+      const res=await fetch('/api/broker',{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(44000),
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action,...extra})});
       const d=await res.json();
       valid(res.ok&&!d.error,d.error||'连接失败，请重试。');return d;
     };
     async function run(work){
       if(loading)return;
-      loading=true;
-      const buttons=box.querySelectorAll('button:not(#link-close),input,select');
+      loading=true;say();
+      const buttons=box.querySelectorAll('[data-web]');
       buttons.forEach(b=>b.disabled=true);
-      info();
       try{await work()}
       catch(e){
-        clearTimeout(timer);dot.hidden=true;
-        if(active){$('pill').textContent='已暂停';$('pill').classList.remove('live');$('update').textContent='请核对后重试。'}
-        const msg=e instanceof TypeError||e.name==='TimeoutError'
-          ?(nt?'本机连接失败。请保持插件打开并允许浏览器访问本地网络。':'连接超时，请检查网络后重试。'):e.message;
-        info(msg,true);if(active&&!box.open)notify('成交同步已暂停 · '+msg);
+        const msg=e instanceof TypeError||e.name==='TimeoutError'?'连接超时，请检查网络后重试。':e.message;
+        say(msg,true);
+        if(active){clearTimeout(timer);$('web-pill').textContent='已暂停';$('web-pill').classList.remove('live');panel.light('web',false);
+          if(!box.open)notify('成交同步已暂停 · '+msg,'error');
+          timer=setTimeout(()=>{if(active&&!closed)run(sync)},300000)}
+        else if(panel.state.web==='wait')stopWaiting();
       }finally{loading=false;buttons.forEach(b=>b.disabled=false)}
     }
-    const local=async()=>{
-      valid(nt&&+nt[1]>1023&&+nt[1]<=65535,'配对已过期，请从 NinjaTrader 重新连接。');
-      const res=await fetch('http://127.0.0.1:'+nt[1]+'/executions',{
-        headers:{Authorization:'Bearer '+nt[2]},signal:AbortSignal.timeout(10000),
-        cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
-      valid(res.ok,'本机连接已失效，请在插件里重新连接。');
-      return desktop(await res.json());
-    };
-    function choose(d){
-      mode=d.mode;
-      valid(d.accounts?.length,'没有可用账户。');
-      $('account').replaceChildren(...d.accounts.map(a=>new Option(a.name,a.id)));
-      if(d.accounts.length>1)$('account').prepend(new Option('选择一个账户','',true,true));
-      $('scope').textContent=mode==='nt'?'本次会话按先进先出配对。优先用平台佣金，未提供时按上方费用计算。':'读取平台当前交易日的平仓配对。费用按上方数值估算，填 0 表示不扣费用。';
-      show('choose',mode==='nt'?'NinjaTrader 8':mode==='live'?'实盘 · Live':'模拟 / 考核 · Demo','待确认');
-    }
-    function connected(d){
-      beforeBind();
-      active={mode:d.mode,id:d.account.id,fee:d.fee};
-      $('name').textContent=d.account.name;
-      $('metrics').replaceChildren();$('update').textContent='正在读取成交…';
-      show('active',d.mode==='nt'?'NinjaTrader 8':d.mode==='live'?'实盘 · Live':'模拟 / 考核 · Demo','已连接');
-    }
-    function schedule(){
-      clearTimeout(timer);
-      if(active)timer=setTimeout(()=>{if(document.hidden||loading)schedule();else run(()=>sync())},60000);
-    }
-    async function sync(data){
-      clearTimeout(timer);
-      const a=active;
-      if(!a)return;
-      const d=data||(a.mode==='nt'?await local():await api('sync',{account:a.id,mode:a.mode}));
-      valid(d.account.id===a.id&&d.mode===a.mode,'交易账户已变化，请重新绑定。');
-      const report=await normalize(d,specs,a.fee);
-      if(a!==active)return;
-      const out=await append(report,()=>active===a);
-      if(a!==active)return;
-      $('metrics').replaceChildren(...[[out.fresh.length,'新增记录'],[out.duplicates,'已跳过'],[out.pending,'未平手数']].map(([v,label])=>{
-        const el=document.createElement('div'),n=document.createElement('b'),t=document.createElement('span');
-        n.textContent=v;t.textContent=label;el.append(n,t);return el;
+    // ---- firm picker
+    function firms(){
+      const q=$('pick-search').value.trim().toLowerCase();
+      const list=FIRMS.filter(n=>n.toLowerCase().includes(q));
+      $('pick-list').replaceChildren(...list.map(n=>{
+        const b=el('button','','firm'),mark=el('i',n[0]);b.type='button';mark.style.background=HUES[FIRMS.indexOf(n)%HUES.length];
+        const t=el('span');t.append(el('b',n),el('small','Tradovate · 只读'));b.append(mark,t);
+        b.onclick=()=>{say();panel.set({firm:n})};return b;
       }));
-      $('update').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false})+' 已同步 · '+(a.mode==='nt'?'本次会话':'当前交易日')+'。页面在前台时每分钟更新。';
-      $('pill').textContent='已连接';$('pill').classList.add('live');dot.hidden=false;schedule();
+      $('pick-none').hidden=!!list.length;
     }
-    async function begin(personal){
-      const selected=personal?$('personal-env').value:$('env').value;
-      const id=$('id').value.trim();
-      if(personal&&$('method').value==='token'){
-        const token=$('token').value.trim();$('token').value='';
-        choose(await api('token',{mode:selected,token}));return;
+    $('pick-search').oninput=firms;firms();
+    $('pick-other').onclick=()=>panel.set({firm:'Tradovate 账户'});
+    $('pick-back').onclick=()=>panel.set({adding:false});
+    $('firm-back').onclick=()=>{say();panel.set({firm:''})};
+    $('add-account').onclick=()=>panel.set({adding:true,firm:''});
+    // ---- web sign-in
+    function stopWaiting(){clearInterval(ticker);try{popup?.close()}catch{}popup=null;panel.set({web:active?'active':'none'})}
+    async function arrived(result){
+      clearInterval(ticker);popup=null;
+      if(result!=='approved'){
+        panel.set({web:active?'active':'none'});
+        say(result==='cancelled'?'已取消授权。':'登录没有完成或已超时，请重新连接。',true);return;
       }
-      if(personal)valid(id,'请先填写获批应用的 Client ID。');
-      info('正在前往 Tradovate…');
-      const d=await api('begin',{mode:selected,id,android});
-      const dest=new URL(d.url);
-      valid(dest.origin==='https://trader.tradovate.com'&&dest.pathname==='/oauth','授权地址错误。');
-      location.assign(dest.href);
+      $('wait-text').textContent='正在查找 Live 和 Demo 账户…';panel.set({web:'wait'});
+      choose((await api('complete')).choices);
     }
-    $('method').onchange=()=>{
-      const token=$('method').value==='token';
-      $('token').hidden=!token;$('id-field').hidden=token;
-      $('personal').textContent=token?'读取账户':'前往 Tradovate 授权 ↗';
+    if(isSite&&typeof BroadcastChannel==='function')
+      new BroadcastChannel('tradebook-tradovate').onmessage=e=>{
+        if(panel.state.web==='wait'&&['approved','cancelled','state'].includes(e.data?.result))run(()=>arrived(e.data.result));
+      };
+    $('web-login').onclick=()=>{
+      if(!isSite){location.assign(site+'/?connect=tradovate');return}
+      // The window must open inside the click itself, otherwise browsers block it.
+      // A fresh name each time: a retry must not reuse a window that is just closing.
+      popup=android?null:window.open('about:blank','tradovate-'+Date.now(),'popup,width=520,height=820');
+      run(async()=>{
+        try{
+          const dest=new URL((await api('begin',{popup:!!popup,android})).url);
+          valid(dest.origin==='https://trader.tradovate.com'&&dest.pathname==='/oauth','授权地址错误。');
+          if(!popup){location.assign(dest.href);return}
+          popup.location.replace(dest.href);
+        }catch(e){popup?.close();popup=null;throw e}
+        const from=Date.now();
+        $('wait-text').textContent='请在 Tradovate 窗口里完成登录';
+        panel.set({web:'wait'});clearInterval(ticker);
+        ticker=setInterval(()=>{
+          const n=Math.floor((Date.now()-from)/1000);
+          $('wait-time').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+          if(n>600){stopWaiting();say('等待超过 10 分钟，请重新连接。',true)}
+        },1000);
+      });
     };
-    $('authorize').onclick=()=>run(()=>begin(false));$('personal').onclick=()=>run(()=>begin(true));
-    $('finish').onclick=()=>run(async()=>{
-      const secret=$('secret').value.trim();$('secret').value='';
-      choose(await api('complete',{secret}));
-    });
-    $('close').onclick=()=>box.close();
-    box.addEventListener('close',()=>{for(const k of ['token','secret','id'])$(k).value=''});
-    $('bind').onclick=()=>run(async()=>{
-      const account=$('account').value,fee=$('fee').valueAsNumber;
-      valid(account&&Number.isFinite(fee)&&fee>=0&&fee<=1000,'请选择账户并填写有效的每手费用。');
-      info('正在核对交易账户…');
-      const d=mode==='nt'?await local():await api('bind',{account,mode,fee});
-      valid(d.account.id===account&&mode===d.mode,'账户已切换，请重新连接。');
-      if(mode==='nt')await api('exit');
-      info();connected({...d,fee});await sync(d);
-    });
-    $('now').onclick=()=>run(()=>sync());
-    function pause(){
-      clearTimeout(timer);active=null;dot.hidden=true;home();
+    $('wait-cancel').onclick=stopWaiting;
+    function choose(list){
+      valid(list?.length,'没有找到可用账户。');
+      $('choose-list').replaceChildren(...list.map(a=>{
+        const l=el('label','','account-row'),c=el('input');c.type='checkbox';c.checked=true;c.value=JSON.stringify({id:a.id,mode:a.mode});
+        l.append(c,el('span',a.name),el('em',a.mode==='live'?'Live':'Demo'));return l;
+      }));
+      panel.set({web:'choose'});
     }
-    $('exit').onclick=()=>run(async()=>{
-      const wasLocal=!!nt;
-      if(!wasLocal)await api('exit');
-      pause();nt=null;
-      info(wasLocal?'日志已断开。请关闭电脑上的 TradeBook 插件窗口。':'已断开连接，原有交易已保留。');
+    $('web-bind').onclick=()=>run(async()=>{
+      const accounts=[...$('choose-list').querySelectorAll('input:checked')].map(c=>JSON.parse(c.value)),fee=$('web-fee').valueAsNumber;
+      valid(accounts.length,'请至少选择一个账户。');
+      valid(Number.isFinite(fee)&&fee>=0&&fee<=1000,'请填写有效的每手费用，没有就填 0。');
+      connected(await api('bind',{accounts,fee}));await sync();
     });
-    document.getElementById('btn-sync').onclick=open;
-    home();
+    function connected(d){
+      active={accounts:d.accounts,fee:d.fee};
+      $('web-names').replaceChildren(...d.accounts.map(a=>el('span',a.name,'auto-chip')));
+      panel.set({web:'active',firm:'',adding:false});
+    }
+    async function sync(){
+      clearTimeout(timer);
+      const a=active;if(!a||closed)return;
+      const d=await api('sync'),issues=[],rows=[],gone=new Map();
+      let pending=0;
+      for(const r of d.reports){
+        if(r.error){issues.push(r.account.name+'：'+r.error);continue}
+        const known=r.rows.filter(f=>specs[f.contract.replace(/[FGHJKMNQUVXZ]\d{1,4}$/,'')]?.asset==='futures');
+        if(known.length<r.rows.length)issues.push(r.account.name+'：有品种还没有配置每点价值，未写入。');
+        try{
+          const n=await normalize({...r,rows:known},specs,a.fee);
+          rows.push(...n.rows);pending+=n.pending;for(const id of n.voided)gone.set(id,r.account.name);
+        }catch(e){issues.push(r.account.name+'：'+e.message)}
+      }
+      const out=await append(old=>{
+        for(const t of old)if(gone.has(t.id))issues.push(gone.get(t.id)+'：平台撤销了一笔已同步的成交（'+t.symbol+'），请核对。');
+        return root.TBInbox.merge(old,rows,ignored());
+      },()=>active===a&&!closed);
+      if(active!==a||closed)return;
+      if(out.fresh.length)notify('已自动同步 '+out.fresh.length+' 笔交易','success');
+      $('web-numbers').replaceChildren(...[[a.accounts.length,'账户'],[rows.length,'本交易日成交'],[pending,'未平手数']].map(([v,t])=>{
+        const n=el('div');n.append(el('b',v),el('span',t));return n;
+      }));
+      $('web-issues').replaceChildren(...issues.map(t=>el('li',t)));$('web-issues').hidden=!issues.length;
+      $('web-when').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false})+' 已同步。网页打开时每分钟更新。';
+      $('web-pill').textContent='同步中';$('web-pill').classList.add('live');panel.light('web',true);
+      const again=()=>{timer=setTimeout(()=>{if(document.hidden||loading)again();else run(sync)},60000)};again();
+    }
+    $('web-now').onclick=()=>run(sync);
+    $('web-exit').onclick=()=>run(async()=>{
+      await api('exit');clearTimeout(timer);active=null;panel.light('web',false);panel.set({web:'none'});
+      say('已断开 Tradovate，已有交易都保留。');
+    });
+    // ---- start
+    $('link-close').onclick=()=>box.close();
+    $('btn-sync').onclick=()=>{if(!box.open)box.showModal()};
     if(target==='tradovate'||target==='ninjatrader'){
-      const more=document.getElementById('link-more');if(more)more.open=!!flag||!!nt;
-      if(!url.hash.startsWith('#pair='))open();
+      if(!url.hash.startsWith('#pair=')&&!box.open)box.showModal();
       const clean=new URL(location.href);clean.searchParams.delete('connect');clean.searchParams.delete('result');
       history.replaceState(null,'',clean);
     }
-    if(!isSite)return {pause};
+    panel.set({});
     run(async()=>{
-      if(nt){
-        valid(window===window.top,'请在独立窗口连接。');
-        info('正在读取本机账户…');
-        const d=await local();info();choose({accounts:[d.account],mode:d.mode});return;
-      }
-      const cfg=await api();
-      valid(cfg.journal===3,'成交服务正在更新，请稍后刷新。');
-      managed=cfg.oauth;protocol=cfg.journal;home();
-      if(target==='tradovate'&&flag){
-        if(flag==='private'){show('complete','个人授权','待验证');return}
-        valid(flag==='approved',flag==='cancelled'?'已取消授权。':'授权状态不匹配或已超时，请重新连接。');
-        info('正在读取账户…');
-        const d=await api('complete');info();choose(d);return;
-      }
+      let cfg;
+      try{cfg=await (await fetch(site+'/api/broker',{cache:'no-store',signal:AbortSignal.timeout(10000)})).json()}catch{return}
+      panel.set({oauth:cfg.oauth===true&&cfg.journal===4});
+      if(!isSite||!panel.state.oauth)return;
+      if(target==='tradovate'&&flag){await arrived(flag);return}
       const d=await api('status');
-      if(d.connected&&d.account){connected(d);await sync()}
-      else if(d.connected)choose(d);
+      if(d.connected&&d.accounts){connected(d);await sync()}
+      else if(d.connected)choose(d.choices);
+      else if(target==='tradovate')panel.set({firm:'Tradovate 账户'});
     });
-    return {pause};
+    return {pause(){closed=true;clearTimeout(timer);clearInterval(ticker);panel.light('web',false)}};
   };
 })(globalThis);
