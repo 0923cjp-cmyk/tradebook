@@ -2,7 +2,7 @@
    one translucent layer for navigation, large titles, capsule controls.
    Apple devices use the system face; elsewhere Inter and a Heiti subset stand in. */
 @font-face{font-family:Inter;src:url("inter.woff2?v=7607354f") format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"TB Hei";src:url("heiti.woff2?v=17213c75") format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"TB Hei";src:url("heiti.woff2?v=590e0f96") format("woff2");font-weight:600 900;font-display:swap}
 
 :root,[data-theme=light]{
   color-scheme:light;
