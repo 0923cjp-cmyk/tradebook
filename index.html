@@ -15,7 +15,7 @@
   try{theme=localStorage.getItem('tradebook_theme')||'';seen=localStorage.getItem('tradebook_device')}catch(e){}
   if(seen==='in'||(seen===null&&theme))d.classList.add('returning');
   if(theme==='dark'){d.dataset.theme=theme;document.querySelector('meta[name=theme-color]').content='#000000'}
-  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=ef8aa8ad']){
+  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=1bca5661']){
     const l=document.createElement('link');
     Object.assign(l,{rel:'preload',as:'font',type:'font/woff2',crossOrigin:'',href:f});document.head.append(l);
   }
@@ -26,26 +26,26 @@
 <link rel="stylesheet" href="ticket.css?v=1a1949aa">
 <link rel="stylesheet" href="link.css?v=76212898">
 <link rel="stylesheet" href="sheets.css?v=43f9faf6">
-<link rel="stylesheet" href="skin.css?v=cbcf30e4">
-<script defer src="session-clock.js?v=0493a5a3"></script>
+<link rel="stylesheet" href="skin.css?v=a90a67b2">
+<script defer src="session-clock.js?v=e652983c"></script>
 <script defer src="marks.js?v=b8d2d766"></script>
-<script defer src="plot.js?v=c4761332"></script>
-<script defer src="dial.js?v=d79ee861"></script>
+<script defer src="plot.js?v=99791cec"></script>
+<script defer src="dial.js?v=285e3199"></script>
 <script defer src="vendor/fflate.min.js?v=f1207c7b"></script>
-<script defer src="vault.js?v=912b3d8c"></script>
+<script defer src="vault.js?v=e3dbf042"></script>
 <script defer src="brokers.js?v=8289b8e7"></script>
-<script defer src="local.js?v=d7436c37"></script>
-<script defer src="motion.js?v=c2080371"></script>
+<script defer src="local.js?v=6d4bb100"></script>
+<script defer src="motion.js?v=0eb81f63"></script>
 <script defer src="link.js?v=b7fd8a87"></script>
-<script defer src="inbox.js?v=bacfd7af"></script>
-<script defer src="app.js?v=7e7072b3"></script>
+<script defer src="inbox.js?v=730415e4"></script>
+<script defer src="app.js?v=18a4b1ea"></script>
 <link rel="preload" as="script" fetchpriority="low" id="sdk" href="vendor/firebase-app-auth-firestore.js?v=4802b4fd">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
 </head>
 <body>
 
-<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<svg style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <symbol id="ic-LayoutDashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
 <symbol id="ic-NotebookText" viewBox="0 0 24 24"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5"/><path d="M9.5 12H16"/><path d="M9.5 16H14"/></symbol>
 <symbol id="ic-CalendarDays" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></symbol>
@@ -72,7 +72,7 @@
 <symbol id="ic-Upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
 <symbol id="ic-Download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
 <symbol id="ic-RefreshCcw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
-<symbol id="ic-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="ic-ClipboardPaste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 14h10M16 4h2a2 2 0 0 1 2 2v1.344M17 18l4-4-4-4M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol><symbol id="ic-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
 <symbol id="ic-FlaskConical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
 <symbol id="ic-LogOut" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
 <symbol id="ic-Globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
@@ -121,7 +121,7 @@
     <span class="emblem"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z" fill="#fff" fill-opacity=".55"/><path d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z" fill="#fff" fill-opacity=".5"/><path d="M3 5Q4 4 6 4H35Q39 4 37 8L33 15H18L12 23Z" fill="#fff"/><path d="M18 15H29L24 28H13Z" fill="#fff" fill-opacity=".62"/></svg></span>
     <h1 data-label="欢迎使用 TradeBook|Welcome to TradeBook|歡迎使用 TradeBook">欢迎使用 TradeBook</h1>
     <ul>
-      <li><svg class="ico" aria-hidden="true"><use href="#ic-Clock3"/></svg><div><b data-label="24 小时盈亏时钟|24-hour P&L clock|24 小時盈虧時鐘">24 小时盈亏时钟</b><span data-label="哪个钟点最赚钱，一眼就知道。|See which hours make you money.|哪個鐘點最賺錢，一眼就知道。">哪个钟点最赚钱，一眼就知道。</span></div></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#ic-Clock3"/></svg><div><b data-label="周度净盈亏|Weekly net P&L|週度淨盈虧">周度净盈亏</b><span data-label="哪天、哪个钟点赚钱，一眼就知道。|See which days and hours make you money.|哪天、哪個鐘點賺錢，一眼就知道。">哪天、哪个钟点赚钱，一眼就知道。</span></div></li>
       <li><svg class="ico" aria-hidden="true"><use href="#ic-CalendarDays"/></svg><div><b data-label="盈亏日历|P&L calendar|盈虧日曆">盈亏日历</b><span data-label="每天赚多少、亏多少，用颜色看。|Every day’s result, by colour.|每天賺多少、虧多少，用顏色看。">每天赚多少、亏多少，用颜色看。</span></div></li>
       <li><svg class="ico" aria-hidden="true"><use href="#ic-RefreshCcw"/></svg><div><b data-label="成交自动入账|Automatic fills|成交自動入帳">成交自动入账</b><span data-label="连上 NinjaTrader，免去手动记录。|Connect NinjaTrader and stop typing trades in.|連上 NinjaTrader，免去手動記錄。">连上 NinjaTrader，免去手动记录。</span></div></li>
     </ul>
@@ -155,7 +155,7 @@
       <div id="user-bar">
         <button id="profile" data-pop="settings" aria-label="账户">
           <span class="avatar"><img id="user-avatar" alt="" hidden><b id="user-initial"></b></span>
-          <span class="account-name"><strong id="user-name"></strong><small id="user-email"></small></span>
+          <span class="account-name"><strong id="user-name"></strong><small id="user-note" hidden></small></span>
         </button>
         <button class="plain" id="btn-signout" aria-label="退出" title="退出"><svg class="ico" aria-hidden="true"><use href="#ic-LogOut"/></svg></button>
       </div>
@@ -210,8 +210,17 @@
           <div class="plot" id="performance" tabindex="0" role="group" aria-label="盈亏图，可用左右箭头查看数据"></div>
         </div>
         <div class="tile clock-tile">
-          <div class="tile-head"><h2 data-label="24 小时盈亏|P&L by hour|24 小時盈虧"></h2><label class="zone-pick"><span id="dial-zone-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg><select id="dial-zone" aria-label="表盘时区"></select></label></div>
-          <figure class="dial" id="dial" tabindex="0" role="group" aria-label="24 小时盈亏表盘，可用左右箭头查看每小时数据"></figure>
+          <div class="tile-head"><h2 data-label="周度净盈亏|Weekly net P&L|週度淨盈虧"></h2><label class="zone-pick"><span id="dial-zone-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg><select id="dial-zone" aria-label="表盘时区"></select></label></div>
+          <div class="week-bar">
+            <div><strong id="week-total"></strong><small id="week-note"></small></div>
+            <div class="month-step">
+              <button class="plain" data-week="-1" aria-label="上一周"><svg class="ico" aria-hidden="true"><use href="#ic-ChevronLeft"/></svg></button>
+              <button class="plain" id="week-label" data-week="0" title="回到最近一周"></button>
+              <button class="plain" data-week="1" aria-label="下一周"><svg class="ico" aria-hidden="true"><use href="#ic-ChevronRight"/></svg></button>
+            </div>
+          </div>
+          <div id="week-days"></div>
+          <figure class="dial" id="dial" tabindex="0" role="group" aria-label="本周各小时盈亏表盘，可用左右箭头查看每小时数据"></figure>
           <div id="market-hours"></div>
           <p id="market-note"></p>
         </div>
@@ -412,6 +421,7 @@
           <div class="panel-title"><span data-label="交易时段|Session Performance|交易時段">Session Performance</span></div>
           <div class="session-sub session-zone"><svg class="ico" aria-hidden="true"><use href="#ic-Clock3"/></svg><span>UTC+8</span></div>
         </div>
+        <div id="hour-chart" class="plot" tabindex="0" role="group" aria-label="各小时净盈亏，可用左右箭头查看"></div>
         <div class="session-grid" id="session-grid">
           <!-- populated by JS -->
         </div>
@@ -760,16 +770,17 @@
               </select>
             </label>
             <div class="form-group full">
-                            <textarea class="form-textarea" id="f-notes" data-placeholder="记录入场依据、执行情况和复盘要点…|Notes, market context, post-trade review...|記錄入場依據、執行情況和覆盤要點…" maxlength="2000"></textarea>
-              <div style="margin-top:10px;display:flex;align-items:center;gap:8px;">
-                <button type="button" class="btn ghost btn-sm" id="btn-upload-image" style="padding:8px 14px;">
+                            <textarea class="form-textarea" id="f-notes" data-placeholder="记录入场依据、执行情况和复盘要点…&#10;截图按 Ctrl+V 直接贴在这里|Notes, market context, post-trade review…&#10;Press Ctrl+V to paste a screenshot here|記錄入場依據、執行情況和覆盤要點…&#10;截圖按 Ctrl+V 直接貼在這裡" maxlength="2000"></textarea>
+              <div id="image-previews"></div>
+              <div class="shot-tools">
+                <button type="button" class="btn ghost btn-sm" id="btn-paste-image" hidden><svg class="ico" aria-hidden="true"><use href="#ic-ClipboardPaste"/></svg><span data-label="粘贴截图|Paste screenshot|貼上截圖"></span></button>
+                <button type="button" class="btn ghost btn-sm" id="btn-upload-image">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span data-label="添加截图|Upload Screenshot|添加截圖">
                   Upload Screenshot
                 </span></button>
-                <span style="font-size:11px;color:var(--text-3);"><span data-label="最多可添加 3 张图片|Attach chart screenshots (max 3 images)|最多可添加 3 張圖片">Attach chart screenshots (max 3 images)</span></span>
+                <small data-label="最多 3 张|Up to 3|最多 3 張"></small>
                 <input type="file" id="f-images" accept="image/*" multiple style="display:none;" />
               </div>
-              <div id="image-previews" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;"></div>
             </div>
           </div>
         </details>
@@ -989,8 +1000,16 @@
     <button id="btn-import"><svg class="ico" aria-hidden="true"><use href="#ic-Upload"/></svg><span data-label="导入与恢复|Import & restore|匯入與還原"></span></button>
     <button id="btn-export"><svg class="ico" aria-hidden="true"><use href="#ic-Download"/></svg><span data-label="完整备份 · 含截图|Back up with screenshots|完整備份 · 含截圖"></span></button>
     <button id="btn-sample"><svg class="ico" aria-hidden="true"><use href="#ic-FlaskConical"/></svg><span data-label="打开独立演示账户|Open demo account|開啟獨立演示帳戶"></span></button>
+    <button id="btn-wipe" data-pop="wipe"><svg class="ico" aria-hidden="true"><use href="#ic-Trash2"/></svg><span data-label="清除数据|Erase data|清除資料"></span></button>
     <button data-task="signout"><svg class="ico" aria-hidden="true"><use href="#ic-LogOut"/></svg><span data-label="退出账户|Sign out|登出帳戶"></span></button>
   </div>
+  <form data-sheet="wipe" id="wipe" autocomplete="off" novalidate>
+    <p id="wipe-what"></p>
+    <label class="wipe-row"><span data-label="策略也一起清除|Erase strategies too|策略也一起清除"></span><input type="checkbox" class="switch" id="wipe-plans"></label>
+    <label class="wipe-row"><span data-label="密码|Passcode|密碼"></span><input id="wipe-code" inputmode="numeric" maxlength="12" autocomplete="off" data-lpignore="true" data-1p-ignore data-placeholder="输入密码|Enter passcode|輸入密碼"></label>
+    <p id="wipe-say" role="status" aria-live="polite" hidden></p>
+    <button class="btn danger" id="wipe-go"></button>
+  </form>
   <div data-sheet="filter">
     <label><span data-i18n="th.symbol"></span><select class="form-select" id="by-symbol"></select></label>
     <label><span data-i18n="th.direction"></span><select class="form-select" id="by-side">

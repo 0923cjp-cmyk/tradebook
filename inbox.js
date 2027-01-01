@@ -195,7 +195,7 @@
       try{await work()}catch(e){say(explain(e),true)}finally{button.disabled=false}
     }
     async function greet(){
-      $('user').textContent=firebase.auth().currentUser?.email||'';
+      $('user').textContent=(firebase.auth().currentUser?.email||'').replace(/^(.{0,2}).*(?=@)/,'$1***');
       $('bind').disabled=true;say('正在读取电脑上的账户…');
       try{
         const d=await local();

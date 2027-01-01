@@ -2,7 +2,7 @@
    The cloud stays authoritative: app.js checks the revision before anything can be saved. */
 (function(scope){
   'use strict';
-  const NAME='tradebook-local',STORE='journal',KEY='current';
+  const NAME='tradebook-local',STORE='journal',KEY='current',HEAD='heading';
   let opening;
   function open(){
     return opening||=new Promise((resolve,reject)=>{
@@ -29,8 +29,18 @@
     if(!usable(next))throw Error('incomplete journal');
     const db=await open();
     return new Promise((resolve,reject)=>{
-      const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),ask=store.get(KEY);
-      ask.onsuccess=()=>{if(newer(ask.result,next))store.put(next,KEY)};
+      const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),ask=store.get(HEAD);
+      // The short heading says how new the copy is, so the whole journal is not read back for every save.
+      const save=was=>{
+        if(!newer(was,next))return;
+        store.put(next,KEY);
+        store.put({user:{uid:next.user.uid},revision:next.revision,strategyRevision:next.strategyRevision},HEAD);
+      };
+      ask.onsuccess=()=>{
+        if(ask.result)return save(ask.result);
+        const full=store.get(KEY);
+        full.onsuccess=()=>save(full.result);
+      };
       tx.oncomplete=()=>resolve();
       tx.onerror=tx.onabort=()=>reject(tx.error);
     });

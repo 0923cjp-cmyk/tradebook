@@ -1,6 +1,6 @@
-/* 24-hour trading dial. Each hour's net result grows outward (profit) or inward (loss) from the
-   base circle; the outer rings mark the sessions, with London on the inner lane so its overlaps
-   with Asia and New York stay visible; the hand is the current time. Midnight is at the top.
+/* Trading dial, one week at a time. Each hour's net result grows outward (profit) or inward (loss) from the
+   base circle; the outer rings mark the sessions, with London on the inner lane so its overlap
+   with Asia stays visible; the hand is the current time. Midnight is at the top.
    Hours arrive already counted in the chosen time zone; `turn` is the angle the face moved by. */
 function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate,turn=0}) {
   const C=250,BASE=112,OUT=44,IN=26,LANE={asia:224,london:211,newyork:224},TAU=Math.PI*2;
@@ -15,10 +15,9 @@ function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate,t
   const up=Math.max(0,...used.map(h=>h.net)),down=Math.max(0,...used.map(h=>-h.net));
   const unit=Math.min(up?OUT/up:Infinity,down?IN/down:Infinity);
   const best=used.filter(h=>h.net>0).sort((a,b)=>b.net-a.net)[0];
-  let ticks='',numbers='',bars='',zones='',rings='';
+  let hourTicks='',ticks='',numbers='',bars='',zones='',rings='';
   for(let i=0;i<96;i++){
-    const hour=i%4===0;
-    ticks+=`<path class="${hour?'tick hour':'tick'}" d="M${p(hour?185:190,i/4)}L${p(195,i/4)}"/>`;
+    if(i%4)ticks+=`M${p(190,i/4)}L${p(195,i/4)}`;else hourTicks+=`M${p(185,i/4)}L${p(195,i/4)}`;
   }
   for(let h=0;h<24;h+=2){
     const [x,y]=at(167,h);
@@ -51,8 +50,8 @@ function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate,t
     zones+=`<path class="hit" data-hour="${i}" d="M${p(70,i)}L${p(199,i)}A199 199 0 0 1 ${p(199,i+1)}L${p(70,i+1)}A70 70 0 0 0 ${p(70,i)}Z"/>`;
   });
   const hand=now.hour+now.minute/60;
-  host.innerHTML=`<svg viewBox="0 0 500 500" class="${animate?'arrive':''}${turn?' turning':''}" style="--from:${turn}deg" aria-hidden="true">
-    <circle class="face" cx="${C}" cy="${C}" r="199"/>${ticks}${numbers}
+  host.innerHTML=`<svg viewBox="0 0 500 500" class="${animate===true?'arrive':animate||''}${turn?' turning':''}" style="--from:${turn}deg" aria-hidden="true">
+    <circle class="face" cx="${C}" cy="${C}" r="199"/><path class="tick" d="${ticks}"/><path class="tick hour" d="${hourTicks}"/>${numbers}
     <circle class="base" cx="${C}" cy="${C}" r="${BASE}"/>
     <g class="wheel">${rings}${bars}<g class="hand" style="--turn:${hand/24*360}deg"><path d="M${C} ${C-88}V${C-194}"/><circle class="tip" cx="${C}" cy="${C-88}" r="5"/></g></g>${zones}</svg>
     <div class="dial-read" aria-live="polite"><small></small><strong></strong><span></span></div>`;

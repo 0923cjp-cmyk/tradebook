@@ -107,3 +107,30 @@ test('Firestore-sized pieces, large journal, reassembly and unavailable cloud ch
  docs.delete(docs.keys().next().value);
  await assert.rejects(TBVault.read(store,structuredClone(data)),/不完整/);
 });
+test('an unchanged screenshot is stored once, and erased pieces are never taken for granted',async()=>{
+ const docs=new Map();let uploads=0;
+ const col=()=>({path:'users/u/data',doc(path){return {path,async set(d){uploads++;docs.set(path,d)},async get(){return {data:()=>docs.get(path)}},async delete(){docs.delete(path)}}}});
+ const shot=n=>'data:image/webp;base64,'+randomBytes(450000).fill(n,0,9).toString('base64');
+ const row=(id,images)=>({id,symbol:'NQ',side:'LONG',qty:1,entry:1,exit:2,entryDate:'2026-12-11T11:00:00Z',images});
+ const a=shot(1),b=shot(2),rows=[row('a',[a]),row('b',[b,a])];
+ const first=await TBVault.pack(col(),rows);
+ assert.equal(first.trades[1]._tbImages.length,2);
+ const sent=uploads;assert(sent>=2);
+ const again=await TBVault.pack(col(),[...rows,row('c',[])]);
+ assert.equal(uploads,sent,'nothing is uploaded twice');
+ assert.deepEqual(again.trades.slice(0,2),first.trades);
+ assert.deepEqual(await TBVault.read(col(),structuredClone(again)),[...rows,row('c',[])]);
+ // The next visit starts from the copy on this device, which remembers the piece numbers.
+ const held=structuredClone(TBVault.remembered(col(),rows));
+ await TBVault.read(col(),{trades:[]});
+ assert.deepEqual(TBVault.remembered(col(),rows),[['a',[null]],['b',[null,null]]]);
+ TBVault.adopt(col(),structuredClone(rows),held);
+ await TBVault.pack(col(),rows);assert.equal(uploads,sent);
+ // Another device erased everything; this one learns of it by reading, then restores a backup.
+ docs.clear();
+ await TBVault.read(col(),{trades:[]});
+ const restored=await TBVault.pack(col(),rows);
+ assert(uploads>sent,'the pieces are uploaded again');
+ assert.deepEqual(await TBVault.read(col(),structuredClone(restored)),rows);
+ await assert.rejects(TBVault.pack(col(),[row('x',['data:image/png;base64,'+'*'.repeat(700000)])]),/截图/);
+});

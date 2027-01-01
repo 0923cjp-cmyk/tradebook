@@ -1,5 +1,5 @@
 /* Responsive SVG chart for the trading journal. Series share a categorical x axis. */
-function plotJournalChart(host, {labels, series, bars, empty, reveal, format, compact, escape, onPick}) {
+function plotJournalChart(host, {labels, series, bars, every, empty, reveal, format, compact, escape, onPick}) {
   const width = host.clientWidth, height = host.clientHeight;
   if (!width || !height) return;
   host.drawnSize = width+'x'+height;
@@ -45,9 +45,9 @@ function plotJournalChart(host, {labels, series, bars, empty, reveal, format, co
   for (const v of marks) {
     markup += '<path class="gridmark" d="M'+left+' '+y(v)+' H'+right+'"/><text x="'+(left-11)+'" y="'+(y(v)+4)+'" text-anchor="end">'+compact(v)+'</text>';
   }
-  const numLabels = Math.min(n,Math.max(2,Math.floor((right-left)/72)+1));
+  const numLabels = every ? Math.ceil(n/every) : Math.min(n,Math.max(2,Math.floor((right-left)/72)+1));
   for (let i=0;i<numLabels;i++) {
-    const idx = numLabels === 1 ? 0 : Math.round(i*(n-1)/(numLabels-1));
+    const idx = every ? i*every : numLabels === 1 ? 0 : Math.round(i*(n-1)/(numLabels-1));
     const pos = Math.max(24, Math.min(width-24, x(idx)));
     markup += '<text x="'+pos+'" y="'+(height-5)+'" text-anchor="middle">'+escape(labels[idx].short)+'</text>';
   }
