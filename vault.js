@@ -103,6 +103,8 @@
   // Upload immutable pieces first. Only the final transaction publishes the new root.
   // Identical images share pieces within one user's collection, never across users.
   const cache=new Set(), hashPattern=/^[a-f0-9]{64}$/;
+  const LIMIT=640000, stored=new Map(); // screenshot → its piece numbers, per collection
+  const shelf=store=>{const k=store.path||store;if(!stored.has(k))stored.set(k,new Map());return stored.get(k)};
   async function readChunk(store,key){
     requireOK(hashPattern.test(key),'无效的云端分片编号');
     const ref=store.doc('tb_'+key), snap=await ref.get({source:'server'});
@@ -110,6 +112,20 @@
     requireOK(typeof data==='string' && await sha(data)===key,'云端截图或数据不完整，请重试');
     if(ref.path)cache.add(ref.path);
     return data;
+  }
+  // A quick check for a screenshot that is about to be stored. Backups decode every byte instead.
+  function sound(src){
+    const head=typeof src==='string'&&src.match(pattern),body=head?src.length-head[0].length:0;
+    requireOK(body>0&&body%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(src.slice(head[0].length)),'截图缺失或不是内嵌原图，操作已停止');
+  }
+  // Which pieces hold the screenshots of a journal that matches the cloud, kept with the copy on this device.
+  function remembered(store,rows){
+    const known=shelf(store);
+    return rows.filter(t=>t.images?.length).map(t=>[t.id,t.images.map(src=>known.get(src)||null)]);
+  }
+  function adopt(store,rows,list){
+    const known=shelf(store),byId=new Map(rows.map(t=>[t.id,t]));
+    for(const [id,shots] of list||[])(byId.get(id)?.images||[]).forEach((src,i)=>{if(Array.isArray(shots[i]))known.set(src,shots[i])});
   }
   async function pages(store,str){
     const keys=[];
@@ -130,19 +146,26 @@
     return data;
   }
   async function pack(store,rows){
-    if(bytes(JSON.stringify(rows)).length<640000)return {trades:rows,pages:[]};
-    const records=[];
+    // Screenshots alone often exceed the limit, and then there is no need to serialise them to find out.
+    const weight=rows.reduce((n,t)=>n+(t.images||[]).reduce((m,src)=>m+(src?.length||0),0),0);
+    if(weight<LIMIT&&bytes(JSON.stringify(rows)).length<LIMIT)return {trades:rows,pages:[]};
+    const records=[],known=shelf(store);
     for(const t of rows){
       if(!t.images?.length){records.push(t);continue}
       const copy={...t,images:[],_tbImages:[]};
       for(const src of t.images){
-        picture(src);
-        copy._tbImages.push({parts:await pages(store,src)});
+        let parts=known.get(src);
+        if(!parts){
+          sound(src);
+          parts=await pages(store,src);
+          known.set(src,parts);
+        }
+        copy._tbImages.push({parts});
       }
       records.push(copy);
     }
     const data=bytes(JSON.stringify(records));
-    if(data.length<640000)return {trades:records,pages:[]};
+    if(data.length<LIMIT)return {trades:records,pages:[]};
     return {trades:[],pages:await pages(store,base64(fflate.zlibSync(data)))};
   }
   async function read(store,doc,images=true){
@@ -153,13 +176,16 @@
       rows=prior.concat(rows);
     }
     if(!images)return rows;
+    // Another device may have erased pieces. From here on only those of this journal are trusted.
+    cache.clear();shelf(store).clear();
     for(const row of rows){
       requireOK(row?.id && row.symbol,'交易记录字段缺失');
       if(!row._tbImages)continue;
       const result=[];
       for(const img of row._tbImages){
         const src=await readPages(store,img.parts);
-        picture(src);
+        sound(src);
+        shelf(store).set(src,img.parts);
         result.push(src);
       }
       row.images=result;
@@ -167,5 +193,15 @@
     }
     return rows;
   }
-  root.TBVault={create,restore,count,picture,verify,sha,pack,read};
+  // Erasing a journal also removes its pieces. They are listed before the empty journal is published,
+  // so a piece uploaded later by another device is never touched.
+  async function pieces(store){
+    const id=root.firebase.firestore.FieldPath.documentId();
+    return (await store.where(id,'>=','tb_').where(id,'<','tb`').get({source:'server'})).docs.map(d=>d.ref);
+  }
+  async function discard(refs){
+    cache.clear();stored.clear();
+    for(const ref of refs)await ref.delete();
+  }
+  root.TBVault={pieces,discard,remembered,adopt,create,restore,count,picture,verify,sha,pack,read};
 })(globalThis);

@@ -366,7 +366,7 @@
     noteTimer=setTimeout(()=>whenIdle(()=>{
       if(!live||forgotten||writing||problems.size||revision===undefined||strategyRevision===undefined)return;
       const {uid,displayName,email,photoURL}=currentUser;
-      TBLocal.write({user:{uid,displayName,email,photoURL},trades,strategies,revision,strategyRevision}).catch(()=>{});
+      TBLocal.write({user:{uid,displayName,email,photoURL},trades,strategies,revision,strategyRevision,shots:TBVault.remembered(storage(),trades)}).catch(()=>{});
       try{localStorage.setItem('tradebook_device','in')}catch{}
     }),600);
   }
@@ -408,11 +408,13 @@
   window.addEventListener('beforeunload',e=>{
     if(!demo&&(writing||problems.size)){e.preventDefault();e.returnValue=''}
   });
+  // Records are replaced, never edited in place, so a list of shallow copies is a true snapshot.
+  const copyTrades=()=>trades.map(tr=>tr.images?{...tr,images:[...tr.images]}:{...tr});
   function saveTrades(){
     generation++;
     if(demo)return;
-    const owner=currentUser.uid,snapshot=live?structuredClone(trades):null;
-    return enqueue('trades',()=>persist(snapshot||structuredClone(trades),owner));
+    const owner=currentUser.uid,snapshot=live?copyTrades():null;
+    return enqueue('trades',()=>persist(snapshot||copyTrades(),owner));
   }
   function saveStrategies(){
     generation++;
@@ -1655,15 +1657,64 @@
     const list=dialZones();
     return list.find(z=>z.id===dialZone)||list[0];
   }
-  let dialSeen=false,dialTurned=null;
-  function dialState(rows) {
-    const {zone,text}=readZone(),hours=Array.from({length:24},()=>({net:0,count:0,wins:0,rows:[]}));
+  let dialSeen=false,dialTurned=null,dialWeek='';
+  /* The card covers one trading week, Monday to Sunday on the journal's own dates, so it adds up to
+     the calendar's weekly total. Without a choice it shows this week, or the newest week with trades. */
+  let weekAt=null,weekList=[];
+  const weekKeys=new Map();
+  const plusDays=(key,n)=>new Date(Date.parse(key)+n*864e5).toISOString().slice(0,10);
+  function weekOf(key){
+    let week=weekKeys.get(key);
+    if(!week)weekKeys.set(key,week=plusDays(key,-(new Date(key).getUTCDay()+6)%7));
+    return week;
+  }
+  function weekly(rows){
+    const today=fmtDateOnly(new Date()),current=weekOf(today),groups=new Map([[current,[]]]);
+    for(const tr of rows){
+      const week=weekOf(keyOf(tr));
+      if(!groups.has(week))groups.set(week,[]);
+      groups.get(week).push(tr);
+    }
+    weekList=[...groups.keys()].sort();
+    const newest=weekList.filter(w=>groups.get(w).length).pop();
+    const from=groups.has(weekAt)?weekAt:groups.get(current).length||!newest?current:newest;
+    return {from,current,today,rows:groups.get(from)};
+  }
+  const dayShort=key=>key.slice(5).replace(/^0/,'').replace('-0','-').replace('-','/');
+  function weekHead({from,current,today,rows}){
+    const at=weekList.indexOf(from),total=totalOf(rows),wins=rows.filter(tr=>computePnL(tr)>0).length;
+    const range=dayShort(from)+'–'+dayShort(plusDays(from,6));
+    TBMotion.roll($('week-total'),rows.length?total:NaN,v=>Number.isFinite(v)?money(v):'—');
+    $('week-total').className=rows.length?tone(total):'neutral';
+    $('week-note').textContent=(from===current||from===plusDays(current,-7)?range+' · ':'')+(rows.length?countText(rows.length)+' · '+loc('胜率','wins','勝率')+' '+Math.round(wins/rows.length*100)+'%':loc('没有交易','no trades','沒有交易'));
+    $('week-label').textContent=from===current?loc('本周','This week','本週'):from===plusDays(current,-7)?loc('上周','Last week','上週'):range;
+    $$('[data-week]').forEach(b=>{if(+b.dataset.week)b.disabled=!weekList[at+ +b.dataset.week]});
+    const names=loc('周一 周二 周三 周四 周五 周六 周日','Mon Tue Wed Thu Fri Sat Sun','週一 週二 週三 週四 週五 週六 週日').split(' '),byDay=daily(rows);
+    const peak=Math.max(1,...Array.from(byDay.values(),g=>Math.abs(totalOf(g))));
+    $('week-days').innerHTML=names.map((name,i)=>{
+      const key=plusDays(from,i),list=byDay.get(key);
+      if(i>4&&!list)return '';
+      const v=list?totalOf(list):0;
+      return `<button class="${list?tone(v):''} ${key===today?'now':''}" ${list?`data-day="${key}" style="--heat:${(Math.abs(v)/peak).toFixed(2)}"`:'disabled'} aria-label="${key}${list?' · '+money(v)+' · '+countText(list.length):''}"><span>${name}</span><b>${list?Math.abs(v)>=10000?(v>0?'+':'')+short(v):fmtMoney(v,v>0,0):'—'}</b></button>`;
+    }).join('');
+  }
+  function byHour(rows,zone){
+    const hours=Array.from({length:24},()=>({net:0,count:0,wins:0,rows:[]}));
     for(const tr of rows){
       const at=timeOf(tr.entryDate),v=computePnL(tr);
       if(v===null||!Number.isFinite(at))continue;
       const h=hours[new Date(at+TBClock.offset(zone,at)*60000).getUTCHours()];
       h.net+=v;h.count++;h.wins+=v>0?1:0;h.rows.push(tr);
     }
+    return hours;
+  }
+  function showHour(hour,title){
+    const group=[...hour.rows].sort(sortByTime).reverse();
+    $('day-detail').innerHTML=`<div class="day-summary"><span>${countText(group.length)}</span><strong class="${tone(totalOf(group))}">${money(totalOf(group))}</strong></div>`+group.map(compactRow).join('');
+    openSheet('day',title);
+  }
+  function dialState(rows) {
+    const {zone,text}=readZone(),hours=byHour(rows,zone);
     const now=Date.now(),wall=new Date(now+TBClock.offset(zone,now)*60000),closed=TBClock.pause(now);
     const sessions=TBClock.schedule(now,zone).map(o=>({...o,label:TBClock.label(o.key,loc)}));
     const open=sessions.filter(o=>o.live).map(o=>o.label);
@@ -1694,17 +1745,17 @@
       .map(([t,name])=>name+' '+date(t)).join(loc('、',', '));
     $('market-note').textContent=(closed?loc(...closed)+' · ':'')+state+(next?loc(`，${next} 换季`,`. Changes: ${next}`,`，${next} 換季`):'');
   }
-  function drawDial(rows) {
-    const state=dialState(rows),offset=TBClock.offset(readZone().zone,Date.now());
+  function drawDial(closed) {
+    const week=weekly(closed),state=dialState(week.rows),offset=TBClock.offset(readZone().zone,Date.now());
     const turn=dialTurned===null?0:((dialTurned-offset)/60*15+540)%360-180;
-    dialTurned=offset;
-    drawTradeDial($('dial'),{...state,animate:!dialSeen,turn,onPick(i,range){
-      const group=[...state.hours[i].rows].sort(sortByTime).reverse();
-      $('day-detail').innerHTML=`<div class="day-summary"><span>${countText(group.length)}</span><strong class="${tone(totalOf(group))}">${money(totalOf(group))}</strong></div>`+group.map(compactRow).join('');
-      openSheet('day',range+' '+readZone().text);
-    }});
+    const shown=week.from+'|'+generation;
+    weekHead(week);
+    drawTradeDial($('dial'),{...state,animate:!dialSeen||(!turn&&shown!==dialWeek&&'fresh'),turn,
+      onPick:(i,range)=>showHour(state.hours[i],range+' '+readZone().text)});
+    dialTurned=offset;dialWeek=shown;
     marketHours(state);
-    document.documentElement.dataset.mood=state.closed?'rest':state.sessions.filter(o=>o.live).pop()?.key||'asia';
+    // The background takes the colour of the session that is trading, or of the one about to open.
+    document.documentElement.dataset.mood=state.closed?'rest':state.sessions.filter(o=>o.live).pop()?.key||({before:'newyork',after:'newyork'}[TBClock.session(Date.now()).key]||'asia');
     const list=dialZones(),pick=$('dial-zone');
     pick.innerHTML=list.map(z=>`<option value="${z.id}">${z.text}</option>`).join('');
     pick.value=readZone().id;
@@ -1890,10 +1941,12 @@
     plotJournalChart($('strategy-compare-chart'),{series,labels,format:money,compact:short,escape:escapeHtml,empty});
   }
 
+  let prepareWipe=()=>{};
   function openSheet(name,title) {
     closeNav();
     const titles={
       settings:loc('数据与设置','Preferences','資料與設定'),filter:loc('筛选总览','Filter dashboard','篩選總覽'),
+      wipe:loc('清除数据','Erase data','清除資料'),
       score:loc('评分详情','Score details','評分詳情'),econ:loc('财经日历','Market events','財經日曆')
     };
     if(name==='filter'){
@@ -1911,6 +1964,7 @@
         breakdown.map(([label,v,rule])=>`<div class="rule"><span>${label}<small>${rule}</small></span><b>${v.toFixed(1)}</b></div>`).join('');
     }
     if(name==='econ')loadEconCalendar();
+    if(name==='wipe')prepareWipe();
     $('sheet-title').textContent=title||titles[name];
     $$('[data-sheet]').forEach(el=>el.hidden=el.dataset.sheet!==name);
     $('utility').showModal();
@@ -1923,11 +1977,13 @@
   }
   function refreshLabels() {
     $$('[data-placeholder]').forEach(el=>el.placeholder=loc(...el.dataset.placeholder.split('|')));
+    if(matchMedia('(pointer: coarse)').matches)$('f-notes').placeholder=$('f-notes').placeholder.split('\n')[0];
     $$('[data-label]').forEach(el=>el.textContent=loc(...el.dataset.label.split('|')));
     $$('.nav-item[data-view]').forEach(el=>el.title=t('nav.'+el.dataset.view));
     if (currentUser) {
       $('user-name').textContent=demo?loc('演示账户','Demo account','演示帳戶'):currentUser.displayName||'Trader';
-      $('user-email').textContent=demo?loc('仅本次体验','Temporary session','僅本次體驗'):currentUser.email||'';
+      $('user-note').hidden=!demo;
+      $('user-note').textContent=loc('仅本次体验','Temporary session','僅本次體驗');
     }
     if($('utility').open)$('utility').close();
   }
@@ -1959,11 +2015,11 @@
     $('dash-import').onclick=()=>$('btn-import').click();
     $('btn-sync').addEventListener('click',closeNav);
     $('btn-sample').onclick=()=>location.assign('?demo=1');
-    $('range').onchange=()=>{miniMonth=null;overview()};
-    $('reset-dash').onclick=()=>{conditions={};miniMonth=null;utility.close();overview()};
+    $('range').onchange=()=>{miniMonth=weekAt=null;overview()};
+    $('reset-dash').onclick=()=>{conditions={};miniMonth=weekAt=null;utility.close();overview()};
     $('use-dash').onclick=()=>{
       conditions=Object.fromEntries(filters.map(k=>[k,$('by-'+k).value]));
-      miniMonth=null;utility.close();overview();
+      miniMonth=weekAt=null;utility.close();overview();
     };
     $('full-month').onclick=()=>{calDate=new Date(miniMonth);navTo('calendar')};
     $('detail-edit').onclick=()=>{
@@ -1984,7 +2040,12 @@
         miniMonth=+d.shift?new Date(miniMonth.getFullYear(),miniMonth.getMonth()+Number(d.shift),1):calendarDate();
         renderMonth(true);
       }
-      if(d.day)showDay(d.day,btn.closest('#pocket-days')?dashboardList:trades);
+      if(d.week){
+        const at=weekList.indexOf(weekly(dashboardList.filter(isClosed)).from);
+        weekAt=+d.week?weekList[at+ +d.week]??weekAt:null;
+        drawDial(dashboardList.filter(isClosed));
+      }
+      if(d.day)showDay(d.day,btn.closest('#pocket-days,#week-days')?dashboardList:trades);
       if(d.trade){
         utility.close();openDetail(d.trade);
       }
@@ -1993,7 +2054,7 @@
         $('metric-help').innerHTML=`<strong>${value}</strong><p>${help}</p>`;
         openSheet('metric',name);
       }
-      if(d.clear){delete conditions[d.clear];miniMonth=null;overview()}
+      if(d.clear){delete conditions[d.clear];miniMonth=weekAt=null;overview()}
       if(d.line){
         if(mutedStrategies.has(d.line))mutedStrategies.delete(d.line);
         else mutedStrategies.add(d.line);
@@ -2004,11 +2065,13 @@
       for(const entry of entries) if(entry.contentRect.width) {
         if(entry.target.drawnSize===entry.target.clientWidth+'x'+entry.target.clientHeight)continue;
         if(entry.target.id==='performance')drawPerformance();
+        else if(entry.target.id==='hour-chart')hoursSoon();
         else renderStrategyCompareChart();
       }
     });
     resize.observe($('performance'));
     resize.observe($('strategy-compare-chart'));
+    resize.observe($('hour-chart'));
   }
 
   // ================================================================
@@ -2196,6 +2259,22 @@
   // ================================================================
   // Session performance (by trading session × symbol)
   // ================================================================
+  // Below the fold, so it is drawn once the page itself is on screen.
+  let hoursDue=false;
+  function hoursSoon(){
+    if(hoursDue)return;
+    hoursDue=true;
+    whenIdle(()=>{hoursDue=false;renderHours()});
+  }
+  function renderHours() {
+    if(currentView!=='analytics')return;
+    const hours=byHour(getAnalyticsList(),480),clock=h=>String(h%24).padStart(2,'0')+':00';
+    const any=hours.some(h=>h.count);
+    plotJournalChart($('hour-chart'),{bars:true,every:$('hour-chart').clientWidth<560?4:2,format:money,compact:short,escape:escapeHtml,empty:emptyNote(),
+      labels:any?hours.map((h,i)=>({short:clock(i),full:clock(i)+'–'+clock(i+1)+' · '+(h.count?countText(h.count)+' · '+loc('胜率','wins','勝率')+' '+Math.round(h.wins/h.count*100)+'%':loc('没有交易','no trades','沒有交易'))})):[],
+      series:[{data:hours.map(h=>h.net),name:loc('净盈亏','Net P&L','淨盈虧'),color:'var(--mint)'}],
+      onPick:i=>{if(hours[i].count)showHour(hours[i],clock(i)+'–'+clock(i+1)+' UTC+8')}});
+  }
   function renderSessionPerformance() {
     const grid = $('session-grid');
     if (!grid) return;
@@ -2204,7 +2283,7 @@
     const SESSIONS=TBClock.keys.map((key,i)=>({
       key,name:TBClock.label(key,loc),color:['var(--orange)','var(--accent)','var(--indigo)'][i],now:hoursNow[i]
     }));
-    const outside=[];
+    const outside=new Map();
 
     // Group trades by session, then by symbol
     const buckets = {};
@@ -2212,7 +2291,11 @@
 
     list.forEach(t => {
       const k = TBClock.session(t.entryDate)?.key;
-      if (!buckets[k]) {outside.push(t);return}
+      if (!buckets[k]) {
+        const other=k==='before'||k==='after'?k:'outside';
+        outside.set(other,[...(outside.get(other)||[]),t]);
+        return;
+      }
       buckets[k].trades.push(t);
       const sym = t.symbol || 'Unknown';
       if (!buckets[k].bySymbol[sym]) buckets[k].bySymbol[sym] = { pnl: 0, count: 0, wins: 0 };
@@ -2224,10 +2307,7 @@
     });
 
     // Find total (for contribution %) and best session (positive pnl with max)
-    const totalPnl = SESSIONS.reduce((acc, s) => {
-      const tr = buckets[s.key].trades;
-      return acc + tr.reduce((a, t) => a + pnlOrZero(t), 0);
-    }, 0);
+    const totalPnl = totalOf(list);
     let bestKey = null;
     let bestPnl = -Infinity;
     SESSIONS.forEach(s => {
@@ -2280,7 +2360,11 @@
         <div class="session-sym-list">${symRows}</div>
       </div>`;
     }).join('');
-    if(outside.length)grid.insertAdjacentHTML('beforeend',`<div class="session-extra">${loc('CME 常规时段外','Outside regular CME hours','CME 常規時段外')} · ${countText(outside.length)} · ${money(totalOf(outside))}</div>`);
+    const others=['before','after','outside'].filter(k=>outside.has(k)).map(k=>{
+      const rows=outside.get(k),net=totalOf(rows),wins=rows.filter(tr=>computePnL(tr)>0).length;
+      return `<div data-session="${k}"><b>${TBClock.label(k,loc)}</b><span>${countText(rows.length)} · ${loc('胜率','Wins','勝率')} ${Math.round(wins/rows.length*100)}%</span><strong class="${tone(net)}">${money(net)}</strong></div>`;
+    });
+    if(others.length)grid.insertAdjacentHTML('beforeend',`<div class="session-extra">${others.join('')}</div>`);
   }
 
   function renderAnalyticsStats() {
@@ -2365,8 +2449,10 @@
       renderLongShort();
       renderSymbolsTable();
       renderSessionPerformance();
-        renderSymbolChart();
-        renderStrategyCompareChart();
+      renderSymbolChart();
+      // The charts read their own size, so they come after everything that moves the page.
+      renderStrategyCompareChart();
+      hoursSoon();
     }
   }
 
@@ -2513,22 +2599,82 @@
   window._tradeImages = [];
 
   function renderImagePreviews() {
-    const container = document.getElementById('image-previews');
-    if (!container) return;
-    container.innerHTML = window._tradeImages.map((src, idx) => `
-      <div style="position:relative;width:80px;height:80px;">
-        <img src="${escapeHtml(src)}" style="width:100%;height:100%;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);cursor:pointer;" data-zoom />
-        <button type="button" data-img-remove="${idx}" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;border:2px solid var(--bg-1);cursor:pointer;font-size:11px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;">×</button>
-      </div>
-    `).join('');
-    // Wire remove buttons
-    container.querySelectorAll('[data-img-remove]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const i = parseInt(btn.dataset.imgRemove);
-        window._tradeImages.splice(i, 1);
-        renderImagePreviews();
-      });
+    $('image-previews').innerHTML=window._tradeImages.map((src,i)=>`<div><img src="${escapeHtml(src)}" alt="${loc('交易截图','Screenshot','交易截圖')} ${i+1}" data-zoom>
+      <button type="button" data-img-remove="${i}" aria-label="${loc('移除截图','Remove screenshot','移除截圖')}">${icon('X')}</button></div>`).join('');
+  }
+
+  /* A screenshot keeps its size in pixels (up to 4K). Large files are stored as high-quality WebP, about a
+     fifth of the PNG the clipboard delivers, so that saving and opening the journal stay quick. */
+  async function readPicture(file){
+    let blob=file;
+    if(file.size>300000&&/^image\/(png|jpeg|bmp|webp)$/.test(file.type))try{
+      const art=await createImageBitmap(file),k=Math.min(1,3840/Math.max(art.width,art.height)),canvas=document.createElement('canvas');
+      canvas.width=Math.round(art.width*k);canvas.height=Math.round(art.height*k);
+      canvas.getContext('2d').drawImage(art,0,0,canvas.width,canvas.height);
+      art.close();
+      const light=await new Promise(done=>canvas.toBlob(done,'image/webp',.92));
+      if(light?.type==='image/webp'&&light.size<file.size*.85)blob=light;
+    }catch{}
+    const src=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onerror=reader.onabort=()=>reject(Error(loc('图片读取失败，请重新选择','The picture could not be read. Try again','圖片讀取失敗，請重新選擇')));
+      reader.onload=()=>resolve(reader.result);
+      reader.readAsDataURL(blob);
     });
+    try{TBVault.picture(src)}catch{throw Error(loc('图片格式有误，请选择完整的截图文件','This picture is not usable. Choose another file','圖片格式有誤，請選擇完整的截圖檔案'))}
+    return src;
+  }
+  async function addScreenshots(files){
+    const target=window._tradeImages,room=3-target.length,error=$('form-error'),buttons=['modal-save','btn-upload-image','btn-paste-image'].map($);
+    files=files.filter(f=>f.type.startsWith('image/'));
+    if(!files.length||buttons[0].disabled)return;
+    const fail=text=>{error.textContent=text;error.classList.add('show');error.scrollIntoView({block:'nearest'})};
+    const full=loc('每笔交易最多 3 张截图','Up to 3 screenshots per trade','每筆交易最多 3 張截圖');
+    if(room<1)return fail(full);
+    $('review-fields').open=true;
+    buttons.forEach(b=>b.disabled=true);
+    try{
+      const added=await Promise.all(files.slice(0,room).map(readPicture));
+      if(target!==window._tradeImages)return;
+      target.push(...added);
+      renderImagePreviews();
+      error.classList.remove('show');
+      $('image-previews').lastElementChild.scrollIntoView({block:'nearest'});
+      if(files.length>room)fail(full);
+    }catch(e){if(target===window._tradeImages)fail(e.message)}
+    finally{if(target===window._tradeImages)buttons.forEach(b=>b.disabled=false)}
+  }
+  function wireScreenshots(){
+    const modal=$('trade-modal'),picker=$('f-images'),paste=$('btn-paste-image'),notes=$('f-notes');
+    const ready=()=>modal.classList.contains('open')&&!document.querySelector('dialog[open]');
+    $('btn-upload-image').onclick=()=>picker.click();
+    picker.onchange=()=>{const files=[...picker.files];picker.value='';addScreenshots(files)};
+    $('image-previews').onclick=e=>{
+      const b=e.target.closest('[data-img-remove]');
+      if(b){window._tradeImages.splice(+b.dataset.imgRemove,1);renderImagePreviews()}
+    };
+    // Ctrl+V works anywhere in the ticket. Copied text still goes into the field as text.
+    document.addEventListener('paste',e=>{
+      if(!ready()||e.clipboardData.getData('text/plain'))return;
+      const files=[...e.clipboardData.files].filter(f=>f.type.startsWith('image/'));
+      if(files.length){e.preventDefault();addScreenshots(files)}
+    });
+    paste.hidden=!navigator.clipboard?.read;
+    paste.onclick=async()=>{
+      const files=[];
+      try{
+        for(const item of await navigator.clipboard.read()){
+          const type=item.types.find(x=>x.startsWith('image/'));
+          if(type)files.push(new File([await item.getType(type)],'screenshot',{type}));
+        }
+      }catch{return showToast(loc('浏览器没有允许读取剪贴板，请点一下笔记框再按 Ctrl+V','Clipboard access is off. Click the notes and press Ctrl+V','瀏覽器沒有允許讀取剪貼簿，請點一下筆記框再按 Ctrl+V'),'error')}
+      if(files.length)addScreenshots(files);
+      else{notes.focus();showToast(loc('剪贴板里没有图片，请先截图','No picture on the clipboard yet','剪貼簿裡沒有圖片，請先截圖'),'info')}
+    };
+    const holds=e=>ready()&&[...e.dataTransfer?.types||[]].includes('Files');
+    modal.addEventListener('dragover',e=>{if(holds(e)){e.preventDefault();modal.classList.add('dropping')}});
+    modal.addEventListener('dragleave',e=>{if(!modal.contains(e.relatedTarget))modal.classList.remove('dropping')});
+    modal.addEventListener('drop',e=>{modal.classList.remove('dropping');if(holds(e)){e.preventDefault();addScreenshots([...e.dataTransfer.files])}});
   }
 
   // ================================================================
@@ -2536,7 +2682,7 @@
   // ================================================================
   let tradeClock;
   function openTradeModal(id = null) {
-    $('btn-upload-image').disabled=$('modal-save').disabled=false;
+    $('btn-upload-image').disabled=$('btn-paste-image').disabled=$('modal-save').disabled=false;
     editingId = id;
     $('modal-title').textContent = id ? loc("编辑交易","Edit Trade","編輯交易") : loc("新建交易","New Trade","新建交易");
     $('form-error').classList.remove('show');
@@ -2598,7 +2744,7 @@
     wizardGoto(1);
     $('trade-modal').classList.add('open');
     // Focus the preset dropdown (cleaner UX than focusing hidden input)
-    $('sym-dd-btn').focus({preventScroll:true});
+    requestAnimationFrame(()=>$('sym-dd-btn').focus({preventScroll:true}));
   }
 
   function closeTradeModal() {
@@ -2808,20 +2954,21 @@
     box.oncancel=e=>{if(busy)e.preventDefault()};
     box.onclose=clear;
 
-    async function backup(zip,previous=false){
+    async function backup(zip,prefix='',say=status){
       const rows=structuredClone(trades),plans=structuredClone(strategies);
-      status('正在打包，并逐张校验截图…');
+      say('正在打包，并逐张校验截图…');
       const data=await TBVault.create(rows,plans,zip);
       const check=await TBVault.restore(data,zip);
       if(JSON.stringify(check.trades)!==JSON.stringify(rows)||JSON.stringify(check.strategies)!==JSON.stringify(plans))
         throw Error('回读核对失败，请保留当前页面');
       const a=document.createElement('a'),ext=zip?'zip':'json';
-      a.download='TradeBook-'+(previous?'恢复前-':'')+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.'+ext;
+      a.download='TradeBook-'+prefix+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.'+ext;
       a.href=URL.createObjectURL(new Blob([data],{type:'application/'+ext}));
       document.body.append(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-      status('校验通过，已请求下载 · '+rows.length+' 笔交易 · '+check.screenshots+' 张截图');
+      say('校验通过，已请求下载 · '+rows.length+' 笔交易 · '+check.screenshots+' 张截图');
     }
+    setupWipe(backup);
     for(const id of ['save-zip','save-json'])$(id).onclick=async()=>{
       lock(true);
       try{await backup(id==='save-zip')}catch(e){status('备份失败 · '+e.message,true)}
@@ -2906,7 +3053,7 @@
       try{
         if(p.version!==generation||currentUser.uid!==p.owner)throw Error('日志已变化，请重新选择文件');
         if(p.replace){
-          await backup(true,true);
+          await backup(true,'恢复前-');
           p.replace=false;$('confirm-wrap').hidden=false;apply.textContent='确认替换并恢复';
           return;
         }
@@ -2921,13 +3068,80 @@
         generation++;
         trades=next;
         if(p.b?.strategies)strategies=p.b.strategies;
-        miniMonth=null;conditions={};$('range').value='all';
+        miniMonth=weekAt=null;conditions={};$('range').value='all';
         if(currentView==='trades')$('btn-reset-filter').click();
         if(trades.length)calDate=firstOf(keyOf([...trades].sort(sortByTime).pop()));
         box.close();updateStrategyDropdown();render();
         showToast((p.b?'已恢复 ':'已追加 ')+p.rows.length+' 笔交易 · '+TBVault.count(p.rows)+' 张截图'+(demo?' · 仅本次演示':''),'success');
       }catch(e){status('操作中止 · '+e.message,true)}
       finally{lock(false)}
+    };
+  }
+
+  /* Erasing takes two presses: the first needs the passcode and downloads a verified backup, the second
+     erases. The passcode stops slips, not intruders. The journal itself is behind the Google sign-in. */
+  const WIPE_CODE='7b3e202ec99027f74eb9f91c74dce6841d02849fb83e7d2fba550ed7979a94e2';
+  function setupWipe(backup){
+    const form=$('wipe'),go=$('wipe-go'),code=$('wipe-code'),plans=$('wipe-plans'),sheet=$('utility');
+    let armed=null,busy=false;
+    const say=(text='',bad=false)=>{$('wipe-say').hidden=!text;$('wipe-say').textContent=text;$('wipe-say').classList.toggle('bad',bad)};
+    const some=()=>trades.length||plans.checked&&strategies.length;
+    function label(){
+      go.textContent=armed?loc('确认清除','Erase now','確認清除'):loc('备份并继续','Back up and continue','備份並繼續');
+      go.classList.toggle('filled',!!armed);
+      go.disabled=busy||!some()||!code.value;
+    }
+    function lock(state){busy=state;code.disabled=plans.disabled=state||!!armed;label()}
+    prepareWipe=()=>{
+      form.reset();armed=null;say();lock(false);
+      const shots=TBVault.count(trades);
+      $('wipe-what').textContent=trades.length?loc(`将清除全部 ${trades.length} 笔交易${shots?`和 ${shots} 张截图`:''}。清除前会先下载一份完整备份，以后可以用它恢复。`,
+        `This erases all ${trades.length} trades${shots?` and ${shots} screenshots`:''}. A full backup is downloaded first, and it can bring everything back.`,
+        `將清除全部 ${trades.length} 筆交易${shots?`和 ${shots} 張截圖`:''}。清除前會先下載一份完整備份，以後可以用它還原。`):loc('目前没有交易记录。','There are no trades.','目前沒有交易記錄。');
+    };
+    code.oninput=()=>{say();label()};
+    plans.onchange=label;
+    sheet.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+    sheet.addEventListener('close',()=>{code.value='';armed=null});
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(busy||!some())return;
+      lock(true);
+      try{
+        if(await TBVault.sha('tradebook-erase:'+code.value.trim())!==WIPE_CODE){
+          say(loc('密码不对','Wrong passcode','密碼不對'),true);
+          code.animate?.([0,-7,7,-4,4,0].map(x=>({transform:`translateX(${x}px)`})),{duration:320});
+          lock(false);code.select();return;
+        }
+        if(!demo&&!live)throw Error(loc('还没连上云端，请稍后再试','Not connected to the cloud yet. Try again shortly','還沒連上雲端，請稍後再試'));
+        if(!armed||armed.version!==generation||armed.owner!==currentUser.uid){
+          armed=null;
+          await backup(true,'清除前-',say);
+          if(!sheet.open)return;
+          armed={version:generation,owner:currentUser.uid};
+          say(loc('备份已下载，请先确认文件在下载列表里。再按一次就会清除。','Backup downloaded. Check that the file is there, then press again to erase.','備份已下載，請先確認檔案在下載清單裡。再按一次就會清除。'));
+          lock(false);return;
+        }
+        const plan=armed,erasePlans=plans.checked;
+        const active=()=>plan===armed&&plan.version===generation&&plan.owner===currentUser.uid&&!problems.size;
+        say(loc('正在清除…','Erasing…','正在清除…'));
+        if(session)stopFeed('已暂停同步');
+        // Uploads from the computer that are already journalled must not bring the trades back.
+        inbox?.forget(trades.map(tr=>tr.id));
+        if(!demo)await enqueue(null,async()=>{
+          if(!active())throw Error(loc('日志刚刚有变化，请重新操作','The journal just changed. Please start again','日誌剛剛有變化，請重新操作'));
+          const pieces=await TBVault.pieces(storage()).catch(()=>[]);
+          await persist([],plan.owner,active,erasePlans?[]:null);
+          await TBVault.discard(pieces).catch(()=>{});
+        });
+        generation++;
+        trades=[];
+        if(erasePlans)strategies=[];
+        miniMonth=weekAt=null;conditions={};$('range').value='all';
+        busy=false;sheet.close();
+        updateStrategyDropdown();render();remember();
+        showToast(loc('数据已清除','Data erased','資料已清除'),'success');
+      }catch(err){armed=null;say(loc('没有清除 · ','Nothing was erased · ','沒有清除 · ')+err.message,true);lock(false)}
     };
   }
 
@@ -3164,41 +3378,7 @@
     
     setupTransfers();
     $('demo-link').onclick=()=>location.assign('?demo=1');
-    // Image upload for trade screenshots
-    const uploadBtn = $('btn-upload-image');
-    const imgInput = $('f-images');
-    if (uploadBtn && imgInput) {
-      uploadBtn.addEventListener('click', () => imgInput.click());
-      imgInput.addEventListener('change',async e=>{
-        const files=Array.from(e.target.files||[]), target=window._tradeImages;
-        e.target.value='';
-        if(!files.length)return;
-        const error=$('form-error');
-        try{
-          if(target.length+files.length>3)throw Error('每笔交易最多 3 张截图，请减少选择数量');
-          $('modal-save').disabled=uploadBtn.disabled=true;
-          const added=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
-            const reader=new FileReader();
-            reader.onerror=reader.onabort=()=>reject(Error('图片读取失败，请重新选择'));
-            reader.onload=()=>{
-              try{TBVault.picture(reader.result);resolve(reader.result)}
-              catch{reject(Error('图片格式有误，请选择完整的截图文件'))}
-            };
-            reader.readAsDataURL(file);
-          })));
-          if(target!==window._tradeImages)return;
-          target.push(...added);
-          renderImagePreviews();
-          error.classList.remove('show');
-        }catch(e){
-          if(target===window._tradeImages){
-            error.textContent=e.message;error.classList.add('show');error.scrollIntoView({block:'nearest'});
-          }
-        }finally{
-          if(target===window._tradeImages)$('modal-save').disabled=uploadBtn.disabled=false;
-        }
-      });
-    }
+    wireScreenshots();
 
     // Keyboard
     document.addEventListener('keydown', (e) => {
@@ -3367,7 +3547,8 @@
   }
 
 
-  async function initApp(user,saved=null) {
+  async function initApp(user,copy=null) {
+    saved=copy;
     currentUser=user;
     const av=$('user-avatar');
     $('user-initial').textContent=(user.displayName||'T').slice(0,1).toUpperCase();
@@ -3381,6 +3562,7 @@
       live=false;
       gate=new Promise(done=>openGate=done);
       ({trades,strategies,revision,strategyRevision}=saved);
+      saved.held=trades.slice();
     }else [trades,strategies]=demo?exampleJournal():await Promise.all([loadTrades(),loadStrategies()]);
     leaderboard=demo?LB_DEFAULT.map(x=>({...x})):loadLeaderboard();
     wireEvents();
@@ -3424,11 +3606,13 @@
     }
   }
   // The copy saved on this device is on screen. Confirm it with the cloud, then allow saving and syncing.
+  let saved=null;
   async function goLive(user,wait=3000){
     currentUser=user;
     try{
       const [book,plans]=await Promise.all([getTradeRef().get({source:'server'}),getStrategyRef().get({source:'server'})]);
       const seen=book.data()?.updatedAt??null,plansSeen=plans.data()?.updatedAt??null;
+      if(saved?.shots)TBVault.adopt(storage(),saved.held,saved.shots);
       const edited=generation>0,newBook=seen!==revision,newPlans=plansSeen!==strategyRevision;
       const base=edited&&(newBook||newPlans)&&await TBLocal.read().catch(()=>null)||{trades:[],strategies:[]};
       const latest=newBook?await TBVault.read(storage(),book.data()||{}):null;
@@ -3439,6 +3623,7 @@
       revision=seen;strategyRevision=plansSeen;
       if(latest||latestPlans){generation++;updateStrategyDropdown();render()}
       offline=false;live=true;openGate();
+      saved=null;
       refreshLabels();
       setupFeed();
       statusChange();

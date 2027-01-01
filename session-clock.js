@@ -1,6 +1,8 @@
 /* TradeBook journal clock. All stored broker timestamps remain instants.
-   Sessions follow each city's own office hours and its own clock changes:
-     Tokyo 09:00-18:00, London 08:00-17:00, New York 08:00-17:00 (Babypips, forex.com).
+   Sessions as the owner trades them, each following its own city's clock changes (UTC+8, summer / winter):
+     Asia     08:00-17:00                 Tokyo 09:00-18:00
+     London   15:00-20:00 / 16:00-20:00   from 08:00 in London until 20:00 UTC+8
+     New York 21:30-04:00 / 22:30-05:00   the stock market's core session, 09:30-16:00 in New York
    CME index futures run Sunday 18:00 to Friday 17:00 New York time with a pause at 17:00-18:00,
    and do not open on New Year's Day, Good Friday and Christmas (CME holiday calendar).
    Shortened holiday sessions are not modelled. */
@@ -39,12 +41,14 @@
     return wall(d)===value?d.toISOString():null;
   }
   const names={asia:['亚洲盘','Asia','亞洲盤'],london:['伦敦盘','London','倫敦盤'],
-    newyork:['纽约盘','New York','紐約盤'],break:['维护时段','Daily break','維護時段'],
+    newyork:['纽约盘','New York','紐約盤'],before:['纽约盘前','New York pre-market','紐約盤前'],
+    after:['纽约盘后','New York after hours','紐約盤後'],break:['维护时段','Daily break','維護時段'],
     weekend:['周末休市','Weekend','週末休市'],outside:['常规时段外','Outside hours','常規時段外']};
   const keys=['asia','london','newyork'];
   const label=(key,loc)=>loc(...(names[key]||names.outside));
-  const cities={asia:{zone:'Asia/Tokyo',open:9,close:18},london:{zone:'Europe/London',open:8,close:17},
-    newyork:{zone:'America/New_York',open:8,close:17}};
+  // Minutes after midnight in the city; `until` is a fixed minute of the UTC day instead.
+  const cities={asia:{zone:'Asia/Tokyo',open:540,close:1080},london:{zone:'Europe/London',open:480,until:720},
+    newyork:{zone:'America/New_York',open:570,close:960}};
   const NY=cities.newyork.zone,DAY=864e5,MIN=6e4;
 
   // Minutes east of UTC. A zone is a fixed number of minutes or an IANA name.
@@ -57,6 +61,14 @@
   }
   function offset(zone,ms){
     if(typeof zone==='number')return zone;
+    // Most months keep one offset from end to end. Only a month with a clock change is read day by day.
+    const d=new Date(ms),y=d.getUTCFullYear(),m=d.getUTCMonth(),month=zone+y+'/'+m;
+    if(!offsets.has(month)){
+      const first=measure(zone,Date.UTC(y,m,1)),last=measure(zone,Date.UTC(y,m+1,1)-MIN);
+      offsets.set(month,first===last?first:null);
+    }
+    const whole=offsets.get(month);
+    if(whole!==null)return whole;
     const day=Math.floor(ms/DAY),key=zone+day;
     if(!offsets.has(key)){
       if(offsets.size>20000)offsets.clear();
@@ -67,8 +79,8 @@
   }
   // Civil fields in a zone, read through the UTC getters.
   const civil=(zone,ms)=>new Date(ms+offset(zone,ms)*MIN);
-  function instantOf(zone,y,m,d,hour){
-    const wanted=Date.UTC(y,m,d,hour);
+  function instantOf(zone,y,m,d,minute){
+    const wanted=Date.UTC(y,m,d,0,minute);
     let at=wanted-offset(zone,wanted)*MIN;
     return wanted-offset(zone,at)*MIN;
   }
@@ -90,8 +102,9 @@
   }
   const closure=day=>closedDays(day.getUTCFullYear()).get(dayText(day));
 
-  /* One label per moment, used to group trades. Where London and New York are both open the trade
-     belongs to New York; the hours between the futures reopening and Tokyo count as Asia. */
+  /* One label per moment, used to group trades. London takes over from Asia when it opens. Between
+     London's end and the New York open a trade is pre-market; the hours between the futures
+     reopening and Tokyo count as Asia. */
   const known=new Map();
   function session(instant) {
     const d=new Date(instant);
@@ -108,9 +121,11 @@
     const ny=civil(NY,ms),m=minutes(ny),day=ny.getUTCDay(),dst=offset(NY,ms)===-240;
     if(day===6||(day===5&&m>=1020)||(day===0&&m<1080))return {key:'weekend',dst};
     if(m>=1020&&m<1080)return {key:'break',dst};
-    if(m>=480&&m<1020)return {key:'newyork',dst};
-    const ld=minutes(civil(cities.london.zone,ms));
-    return {key:ld>=480&&ld<1020?'london':'asia',dst};
+    const {london,newyork}=cities;
+    if(m>=newyork.close&&m<1020)return {key:'after',dst};
+    if(m>=newyork.open&&m<newyork.close)return {key:'newyork',dst};
+    if(minutes(new Date(ms))>=london.until&&m<newyork.open)return {key:'before',dst};
+    return {key:minutes(civil(london.zone,ms))>=london.open&&m<newyork.open?'london':'asia',dst};
   }
   /* Each session's current or next opening, with its hours on the clock of `zone`.
      Weekends and full holidays are skipped, so `start` is a real opening. */
@@ -121,8 +136,9 @@
       for(let i=-1;i<15;i++){
         const day=new Date(+civil(city.zone,ms)+i*DAY);
         if([0,6].includes(day.getUTCDay())||closure(day))continue;
-        const at=h=>instantOf(city.zone,day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate(),h);
-        const start=at(city.open),end=at(city.close);
+        const date=[day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate()];
+        const start=instantOf(city.zone,...date,city.open);
+        const end=city.until?Date.UTC(...date,0,city.until):instantOf(city.zone,...date,city.close);
         if(end<=ms)continue;
         const hour=t=>minutes(civil(zone,t))/60,text=t=>dayTime(civil(zone,t));
         return {key,start,end,live:start<=ms,from:hour(start),to:hour(end),range:text(start)+'–'+text(end),
@@ -170,7 +186,7 @@
       <div class="clock-ranges"></div>
       <label>${loc('入场时间','Entry time','進場時間')}<input id="${prefix}-entry-date" type="datetime-local" class="form-input"></label>
       <label hidden>${loc('出场时间','Exit time','出場時間')}<input id="${prefix}-exit-date" type="datetime-local" class="form-input"></label>
-      <small>${loc('东京、伦敦、纽约各按当地时间，自动换算夏令时。伦敦与纽约重叠时归纽约盘。','Each city keeps its own hours and clock changes. Where London and New York overlap, the trade counts as New York.','東京、倫敦、紐約各按當地時間，自動換算夏令時。倫敦與紐約重疊時歸紐約盤。')}</small>
+      <small>${loc('夏令时、冬令时自动换算。伦敦盘结束到纽约开盘之间算纽约盘前。','Clock changes are applied automatically. Between the end of London and the New York open, a trade counts as pre-market.','夏令時、冬令時自動換算。倫敦盤結束到紐約開盤之間算紐約盤前。')}</small>
     </div>`;
     const find=q=>host.querySelector(q);
     const [start,end]=host.querySelectorAll('input');

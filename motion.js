@@ -7,24 +7,36 @@
   const SPRING='cubic-bezier(.32,.72,0,1)';
   const still=()=>quiet.matches||root.classList.contains('calm');
 
+  // Once per frame: every measurement first, then every change, so the page is laid out only once.
+  const jobs=new Set();
+  let frame=0;
+  function later(job){
+    jobs.add(job);
+    frame||=requestAnimationFrame(()=>{
+      frame=0;
+      const now=[...jobs];jobs.clear();
+      for(const write of now.map(read=>read()))write?.();
+    });
+  }
+
   // One highlight per group slides from the old choice to the new one.
   function slide(group){
     const mark=document.createElement('span');
     mark.className='thumb';mark.setAttribute('aria-hidden','true');
     group.prepend(mark);group.classList.add('sliding');
-    let shown=false,frame=0;
+    let shown=false;
     function place(){
-      frame=0;
       const on=[...group.children].find(el=>el!==mark&&(el.matches('.active')||el.getAttribute('aria-pressed')==='true'));
-      if(!on||!on.offsetWidth){mark.style.opacity=0;shown=false;return}
-      if(!shown)mark.style.transition='none';
-      mark.dataset.value=on.dataset.value||'';
-      Object.assign(mark.style,{opacity:1,width:on.offsetWidth+'px',height:on.offsetHeight+'px',
-        transform:`translate(${on.offsetLeft}px,${on.offsetTop}px)`});
-      if(!shown){void mark.offsetWidth;mark.style.transition='';shown=true}
+      const w=on?.offsetWidth,h=on?.offsetHeight,x=on?.offsetLeft,y=on?.offsetTop;
+      return ()=>{
+        if(!w){mark.style.opacity=0;shown=false;return}
+        if(!shown){mark.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{mark.style.transition=''}))}
+        shown=true;
+        mark.dataset.value=on.dataset.value||'';
+        Object.assign(mark.style,{opacity:1,width:w+'px',height:h+'px',transform:`translate(${x}px,${y}px)`});
+      };
     }
-    // Placed once per frame, after the page has finished changing.
-    const soon=()=>{frame||=requestAnimationFrame(place)};
+    const soon=()=>later(place);
     new MutationObserver(soon).observe(group,{subtree:true,attributes:true,attributeFilter:['class','aria-pressed','hidden']});
     const size=new ResizeObserver(()=>{shown=false;soon()});size.observe(group);
     for(const el of group.children)if(el!==mark)size.observe(el);
@@ -41,18 +53,18 @@
     const lefts=[...new Set([...boxes.values()].map(b=>b.x))].sort((a,b)=>a-b);
     return {boxes,shape:[...boxes.values()].map(b=>lefts.indexOf(b.x)).join('')};
   }
-  let last=null,queued=0;
-  function measure(){queued=0;last=layout()}
+  let last=null;
+  function measure(){last=layout()}
   function settle(){
-    queued=0;
-    const now=layout();
+    const now=layout(),moves=[];
     if(last&&!still()&&now.shape!==last.shape&&now.shape.length===last.shape.length)for(const [el,box] of now.boxes){
       const was=last.boxes.get(el);if(!was)continue;
       const dx=was.x-box.x,dy=was.y-box.y;
       const near=v=>Math.max(-36,Math.min(36,v));
-      if(dx||dy)el.animate([{transform:`translate(${near(dx)}px,${near(dy)}px)`,opacity:0},{transform:'none',opacity:1}],{duration:480,easing:SPRING});
+      if(dx||dy)moves.push(()=>el.animate([{transform:`translate(${near(dx)}px,${near(dy)}px)`,opacity:0},{transform:'none',opacity:1}],{duration:480,easing:SPRING}));
     }
     last=now;
+    return ()=>moves.forEach(move=>move());
   }
 
   // Sheets on a phone follow the finger and close when pulled down.
@@ -126,11 +138,14 @@
 
   function start(){
     document.querySelectorAll('.segments,.segment,.theme-toggle,.sidebar .nav,.tabbar').forEach(slide);
-    addEventListener('resize',()=>{queued||=requestAnimationFrame(settle)});
-    new MutationObserver(()=>{queued||=requestAnimationFrame(measure)}).observe(document.querySelector('.main'),{attributes:true,subtree:true,attributeFilter:['class','hidden']});
+    addEventListener('resize',()=>{jobs.delete(measure);later(settle)});
+    new MutationObserver(()=>{if(!jobs.has(settle))later(measure)}).observe(document.querySelector('.main'),{attributes:true,subtree:true,attributeFilter:['class','hidden']});
     addEventListener('pointerdown',pull);
-    requestAnimationFrame(measure);
+    later(measure);
     setTimeout(watchFrames,2500);
+    // Another window has the attention: leave the graphics card to it.
+    const rest=()=>root.classList.toggle('away',!document.hasFocus());
+    addEventListener('blur',rest);addEventListener('focus',rest);
   }
   scope.TBMotion={start,swap,roll,grow,still};
 })(window);
