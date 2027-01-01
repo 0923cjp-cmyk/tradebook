@@ -48,3 +48,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+firms.webp  Logos of 27 futures prop firms, from the official tiles on https://propfirmmatch.com/futures (media.propfirmmatch.com). They identify the firms listed and belong to them.
+Discord  https://simpleicons.org/?q=discord (mark belongs to Discord Inc.)

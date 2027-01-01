@@ -147,5 +147,5 @@
     const rest=()=>root.classList.toggle('away',!document.hasFocus());
     addEventListener('blur',rest);addEventListener('focus',rest);
   }
-  scope.TBMotion={start,swap,roll,grow,still};
+  scope.TBMotion={start,slide,swap,roll,grow,still};
 })(window);

@@ -9,7 +9,7 @@ const text=new Map(),read=f=>text.get(f)??(text.set(f,readFileSync(root+f,'utf8'
 const hash=f=>createHash('sha256').update(text.has(f)?text.get(f):readFileSync(root+f)).digest('hex').slice(0,8);
 const stale=[];
 function stamp(file){
-  const before=read(file),after=before.replace(/(["'(])((?:vendor\/|marks\/)?[\w.-]+\.(?:js|css|woff2))(?:\?v=\w+)?(["')])/g,(all,a,path,b)=>
+  const before=read(file),after=before.replace(/(["'(])((?:vendor\/|marks\/)?[\w.-]+\.(?:js|css|woff2|webp))(?:\?v=\w+)?(["')])/g,(all,a,path,b)=>
     path!==file&&path!=='sw.js'&&existsSync(root+path)?`${a}${path}?v=${hash(path)}${b}`:all);
   if(after===before)return;
   stale.push(file);text.set(file,after);
@@ -20,6 +20,7 @@ const logos=createHash('sha256').update(readdirSync(root+'marks').sort().map(f=>
 const marks=read('marks.js').replace(/\.svg(?:\?v=\w+)?"/,`.svg?v=${logos}"`);
 if(marks!==read('marks.js')){stale.push('marks.js');text.set('marks.js',marks);if(!check)writeFileSync(root+'marks.js',marks)}
 stamp('skin.css');
+stamp('firms.css');
 stamp('index.html');
 if(check&&stale.length){console.error('Out of date: '+stale.join(', ')+'. Run node tools/stamp.mjs');process.exit(1)}
 console.log(check?'stamps are current':'stamped '+(stale.join(', ')||'nothing new'));

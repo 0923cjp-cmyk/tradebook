@@ -2,7 +2,7 @@
    one translucent layer for navigation, large titles, capsule controls.
    Apple devices use the system face; elsewhere Inter and a Heiti subset stand in. */
 @font-face{font-family:Inter;src:url("inter.woff2?v=7607354f") format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"TB Hei";src:url("heiti.woff2?v=36109bb2") format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"TB Hei";src:url("heiti.woff2?v=17213c75") format("woff2");font-weight:600 900;font-display:swap}
 
 :root,[data-theme=light]{
   color-scheme:light;
@@ -184,7 +184,8 @@ option{background:var(--bg-1);color:var(--text-0)}
 .net-label{display:flex;align-items:center;gap:2px;font-size:17px;font-weight:600;color:var(--text-2)}
 .net-label .plain,.k-title .plain,.score-total .plain{color:var(--text-3);padding:4px}
 .net-label .ico,.k-title .plain .ico,.score-total h2 .ico{width:16px;height:16px}
-.net-value{display:block;font-size:clamp(44px,4.700vw,68px);line-height:1.12;font-weight:700;letter-spacing:-.036em;white-space:nowrap;color:var(--text-0);margin-left:-.02em}
+.hero-head>div:first-child{container-type:inline-size;flex:1 1 260px;min-width:0}
+.net-value{display:block;font-size:min(clamp(44px,4.700vw,68px),calc(168cqw/var(--n,1)));line-height:1.12;font-weight:700;letter-spacing:-.036em;white-space:nowrap;color:var(--text-0);margin-left:-.02em}
 .net-value.drop{color:var(--text-0)}
 .net-note{display:block;margin-top:5px;color:var(--text-2);font-size:15px}
 #performance{min-height:280px;margin-top:22px}
@@ -235,6 +236,15 @@ option{background:var(--bg-1);color:var(--text-0)}
 .week-step .ico{width:18px;height:18px;stroke-width:2.4}
 #app #week-label{width:auto;padding-inline:3px;font-size:15px;font-weight:600;color:var(--text-0);white-space:nowrap;border-radius:99px}
 .clock-tile .tile-head{gap:6px;flex-wrap:nowrap}
+#dial-zone-name i{font-style:normal}
+@media(max-width:480px){#dial-zone-name i{display:none}[lang=en] .period .ico:first-child{display:none}}
+.clock-tile .tile-head h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compact-row>span:has(>b):not(.result){min-width:0;flex-shrink:1}
+.compact-row>.result{white-space:nowrap}
+.plan-pick .compact-row{min-width:0}
+.plan-pick{overflow-x:clip}
+.compact-row small{white-space:nowrap}
+.compact-row>span:has(>b):not(.result)>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clock-tile h2{white-space:nowrap}
 #market-hours{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
 #market-hours div{display:grid;gap:1px;padding:10px 12px;border-radius:16px;background:var(--fill);min-width:0;white-space:nowrap}
@@ -352,11 +362,16 @@ option{background:var(--bg-1);color:var(--text-0)}
 .calendar-month{font-size:22px}
 #app .calendar-wrap .btn{width:44px;min-width:0;padding:0}
 .calendar-wrap .btn svg{width:19px;height:19px;stroke-width:2.5}
-#calendar-grid .cal-square b{font-size:18px}
+/* A day's figure is sized to its cell, so it never breaks or leaves it. */
+.cal-square:has(b){container-type:inline-size}
+.cal-square b{white-space:nowrap}
+#app #calendar-grid .cal-square b{font-size:clamp(9px,calc(166cqw/var(--n,6)),18px)}
 #calendar-grid .cal-square small{font-size:13px;color:var(--text-2);opacity:1}
 .week-summary{padding:24px 26px}
 .week-summary-title{font-size:20px}
-#month-summary>strong{font-size:38px;font-weight:700;letter-spacing:-.032em;display:block;margin-top:4px}
+#month-summary{container-type:inline-size}
+.weekly-line>*{white-space:nowrap}
+#month-summary>strong{font-size:min(38px,calc(170cqw/var(--n,1)));font-weight:700;letter-spacing:-.032em;display:block;margin-top:4px}
 #month-summary p,.weekly-line small{font-size:14px}
 .weekly-line{font-size:16px;border-top:.5px solid var(--border)}.weekly-line b{font-weight:600}
 .duo-days{font-size:15px}
@@ -717,10 +732,10 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
   @keyframes rise{from{opacity:.25;transform:translateY(30px) scale(.975)}}
   @media(min-width:801px){
     .view>:is(.topbar,.page-header){position:sticky;top:14px;z-index:8}
-    .view>:is(.topbar,.page-header):before{content:"";position:absolute;inset:-44px calc(-1*var(--pad)) -22px;z-index:-1;pointer-events:none;background:linear-gradient(var(--bg-0) 52%,transparent);-webkit-mask:linear-gradient(to right,transparent,#000 34px);mask:linear-gradient(to right,transparent,#000 34px);opacity:0;animation:bar-in linear both;animation-timeline:scroll(root);animation-range:0px 80px}
+    .view>:is(.topbar,.page-header):before{content:"";position:absolute;inset:-44px calc(-1*var(--pad)) -26px;z-index:-1;pointer-events:none;background:linear-gradient(var(--bg-0) 74%,transparent);-webkit-mask:linear-gradient(to right,transparent,#000 34px);mask:linear-gradient(to right,transparent,#000 34px);opacity:0;animation:bar-in linear both;animation-timeline:scroll(root);animation-range:0px 80px}
     .view .page-title{transform-origin:0 60%;animation:title-in linear both;animation-timeline:scroll(root);animation-range:0px 80px}
     .view .page-subtitle{animation:sub-in linear both;animation-timeline:scroll(root);animation-range:0px 50px}
-    @keyframes bar-in{to{opacity:.94}}
+    @keyframes bar-in{to{opacity:.985}}
     @keyframes title-in{to{transform:scale(.68)}}
     @keyframes sub-in{to{opacity:0}}
   }
@@ -829,7 +844,7 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
   .page-title{font-size:34px}
   .widgets{grid-template-columns:1fr}
   .hero{padding:20px 20px 16px}
-  .net-value{font-size:clamp(40px,12.8vw,54px)}
+  .net-value{font-size:min(clamp(40px,12.8vw,54px),calc(168cqw/var(--n,1)))}
   #performance{min-height:216px;margin-top:16px}
   .figures{grid-template-columns:repeat(2,minmax(0,1fr))}
   #app .kpi{padding:15px 16px 16px}
@@ -840,6 +855,7 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
   .score-total h2{font-size:22px}
   #radar{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 22px}
   .tile{padding:18px}
+  #app #calendar-grid .cal-square b{font-size:clamp(9px,calc(172cqw/var(--n,6)),14px);letter-spacing:-.045em}
   #app .cal-square b{font-size:clamp(10px,2.900vw,15px);letter-spacing:-.045em}
   #app .cal-square,#app .cal-out{padding:5px 2px;border-radius:11px;font-size:13px}
   #app .cal-square.now>span{margin:-1px 0 0}
@@ -904,6 +920,7 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
 #detail-delete .ico{width:21px;height:21px}
 .cal-side{display:grid;gap:var(--g);align-content:start;min-width:0}
 #trades-table .when{font-size:14px;color:var(--text-2)}
+#trades-table .symbol{min-width:0;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:989px){
   /* the list first; the chosen strategy takes its place */
   .playbook{grid-template-columns:minmax(0,1fr)}
@@ -1007,7 +1024,7 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
   .cal-total .week-summary-title{display:none}
   #app .cal-total .week-summary{padding:16px 18px}
   #month-summary{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 16px}
-  #app #month-summary>strong{font-size:clamp(25px,8vw,32px);margin:0;grid-row:1/3}
+  #app #month-summary>strong{font-size:min(clamp(25px,8vw,32px),calc(94cqw/var(--n,1)));margin:0;grid-row:1/3}
   #month-summary p{margin:0;text-align:right;font-size:14px;align-self:end}
   #month-summary :is(p,.duo-days span){white-space:nowrap}
   #month-summary .duo-days{margin:0;justify-content:flex-end;gap:10px;font-size:14px;align-self:start}

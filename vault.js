@@ -53,11 +53,17 @@
     });
   }
   const count = trades=>trades.reduce((n,t)=>n+(t.images?.length||0),0);
-  async function create(trades,strategies,zip=true){
-    verify(trades,strategies);
+  // Notes are keyed by day. Backups made before they existed have none, and restoring one leaves notes alone.
+  function verifyDays(days){
+    requireOK(days===undefined||days&&typeof days==='object'&&!Array.isArray(days)&&
+      Object.entries(days).every(([key,n])=>/^\d{4}-\d\d-\d\d$/.test(key)&&typeof n?.text==='string'),'每日笔记异常，未覆盖日志');
+  }
+  async function create(trades,strategies,zip=true,days){
+    verify(trades,strategies);verifyDays(days);
     const files=Object.create(null);
     const body={format:'TradeBook',version:2,storage:zip?'zip':'inline',
       exportedAt:new Date().toISOString(),screenshots:count(trades),trades:structuredClone(trades),strategies:structuredClone(strategies)};
+    if(days)body.days=structuredClone(days);
     if(zip)for(const row of body.trades)if(row.images){
       for(let i=0;i<row.images.length;i++){
         const {raw,prefix,ext}=picture(row.images[i]), digest=await sha(raw);
@@ -95,7 +101,7 @@
         row.images[i]=prefix+base64(raw);
       }
     }
-    verify(b.trades,b.strategies);
+    verify(b.trades,b.strategies);verifyDays(b.days);
     requireOK(b.screenshots===count(b.trades),'截图数量不匹配');
     return b;
   }

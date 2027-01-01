@@ -15,7 +15,7 @@
   try{theme=localStorage.getItem('tradebook_theme')||'';seen=localStorage.getItem('tradebook_device')}catch(e){}
   if(seen==='in'||(seen===null&&theme))d.classList.add('returning');
   if(theme==='dark'){d.dataset.theme=theme;document.querySelector('meta[name=theme-color]').content='#000000'}
-  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=36109bb2']){
+  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=17213c75']){
     const l=document.createElement('link');
     Object.assign(l,{rel:'preload',as:'font',type:'font/woff2',crossOrigin:'',href:f});document.head.append(l);
   }
@@ -26,19 +26,21 @@
 <link rel="stylesheet" href="ticket.css?v=31727280">
 <link rel="stylesheet" href="link.css?v=76212898">
 <link rel="stylesheet" href="sheets.css?v=43f9faf6">
-<link rel="stylesheet" href="skin.css?v=a58e7136">
+<link rel="stylesheet" href="skin.css?v=1ee082b3">
+<link rel="stylesheet" href="firms.css?v=ad5928b9">
 <script defer src="session-clock.js?v=52e36a90"></script>
 <script defer src="marks.js?v=b8d2d766"></script>
-<script defer src="plot.js?v=99791cec"></script>
+<script defer src="plot.js?v=ba58d828"></script>
 <script defer src="dial.js?v=ef8a6bbb"></script>
 <script defer src="vendor/fflate.min.js?v=f1207c7b"></script>
-<script defer src="vault.js?v=e3dbf042"></script>
+<script defer src="vault.js?v=4e2761cf"></script>
 <script defer src="brokers.js?v=8289b8e7"></script>
 <script defer src="local.js?v=6d4bb100"></script>
-<script defer src="motion.js?v=0eb81f63"></script>
+<script defer src="motion.js?v=18a8ef86"></script>
 <script defer src="link.js?v=b7fd8a87"></script>
 <script defer src="inbox.js?v=730415e4"></script>
-<script defer src="app.js?v=870628b7"></script>
+<script defer src="firms.js?v=6c7fa2cf"></script>
+<script defer src="app.js?v=0174358a"></script>
 <link rel="preload" as="script" fetchpriority="low" id="sdk" href="vendor/firebase-app-auth-firestore.js?v=4802b4fd">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
@@ -56,6 +58,10 @@
 <symbol id="ic-ChevronsLeft" viewBox="0 0 24 24"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></symbol>
 <symbol id="ic-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="ic-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="ic-Copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="ic-Star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></symbol>
+<symbol id="ic-TriangleAlert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="ic-Discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></symbol>
 <symbol id="ic-ChevronLeft" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
 <symbol id="ic-ChevronsRight" viewBox="0 0 24 24"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></symbol>
 <symbol id="ic-Sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
@@ -144,10 +150,12 @@
       <button class="nav-item" data-view="analytics"><svg class="ico" aria-hidden="true"><use href="#ic-ChartNoAxesCombined"/></svg><span data-i18n="nav.analytics"></span></button>
       <button class="nav-item" data-view="strategies"><svg class="ico" aria-hidden="true"><use href="#ic-Layers3"/></svg><span data-i18n="nav.strategies"></span></button>
       <button class="nav-item" data-pop="econ" title="财经日历"><svg class="ico" aria-hidden="true"><use href="#ic-Globe"/></svg><span data-label="财经日历|Market events|財經日曆"></span></button>
-    </nav>
-    <div class="rail-end">
       <button class="nav-item" id="btn-sync" title="成交同步"><svg class="ico" aria-hidden="true"><use href="#ic-RefreshCcw"/></svg><span data-label="成交同步|Broker sync|成交同步"></span><i id="sync-state" hidden></i></button>
+    </nav>
+    <div class="pass" id="promo"></div>
+    <div class="rail-end">
       <button class="nav-item" data-pop="settings" title="数据与设置"><svg class="ico" aria-hidden="true"><use href="#ic-Settings2"/></svg><span data-label="数据与设置|Preferences|資料與設定"></span></button>
+      <a class="nav-item discord" data-discord hidden target="_blank" rel="noopener" title="Discord"><svg class="ico" aria-hidden="true"><use href="#ic-Discord"/></svg><span data-label="Discord 社群|Discord community|Discord 社群"></span><svg class="ico out" aria-hidden="true"><use href="#ic-ArrowUpRight"/></svg></a>
       <div class="theme-toggle" id="theme-toggle">
         <button data-theme-val="light" title="Light"><svg class="ico" aria-hidden="true"><use href="#ic-Sun"/></svg><span data-label="浅色|Light|淺色"></span></button>
         <button data-theme-val="dark" title="Dark"><svg class="ico" aria-hidden="true"><use href="#ic-Moon"/></svg><span data-label="深色|Dark|深色"></span></button>
@@ -209,7 +217,7 @@
           <div class="plot" id="performance" tabindex="0" role="group" aria-label="盈亏图，可用左右箭头查看数据"></div>
         </div>
         <div class="tile clock-tile">
-          <div class="tile-head"><h2 data-label="周度净盈亏|Weekly net P&L|週度淨盈虧"></h2>
+          <div class="tile-head"><h2 data-label="周度净盈亏|Weekly P&L|週度淨盈虧"></h2>
             <div class="week-step">
               <button class="plain" data-week="-1" aria-label="上一周"><svg class="ico" aria-hidden="true"><use href="#ic-ChevronLeft"/></svg></button>
               <button class="plain" id="week-label" data-week="0" title="回到最近一周"></button>
@@ -462,6 +470,15 @@
         <div id="plan-page"></div>
       </div>
       <div id="strategies-empty" class="tile" hidden></div>
+    </section>
+
+    <!-- ========== Prop firm offers, drawn by firms.js ========== -->
+    <section class="view" id="view-firms">
+      <div class="topbar">
+        <h1 class="page-title" data-label="自营公司|Prop firms|自營公司"></h1>
+        <div class="topbar-actions"><a class="btn discord-join" data-discord hidden target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#ic-Discord"/></svg><span data-label="加入 Discord|Join Discord|加入 Discord"></span></a></div>
+      </div>
+      <div id="firms"></div>
     </section>
 
     <!-- ========== Learning View ========== -->
