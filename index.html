@@ -26,18 +26,19 @@
 <link rel="stylesheet" href="ticket.css?v=1a1949aa">
 <link rel="stylesheet" href="link.css?v=76212898">
 <link rel="stylesheet" href="sheets.css?v=43f9faf6">
-<link rel="stylesheet" href="skin.css?v=b52e5e23">
-<script defer src="session-clock.js?v=53e8188d"></script>
+<link rel="stylesheet" href="skin.css?v=cbcf30e4">
+<script defer src="session-clock.js?v=0493a5a3"></script>
 <script defer src="marks.js?v=b8d2d766"></script>
-<script defer src="plot.js?v=8f42d2d4"></script>
-<script defer src="dial.js?v=55c8e0d2"></script>
+<script defer src="plot.js?v=c4761332"></script>
+<script defer src="dial.js?v=d79ee861"></script>
 <script defer src="vendor/fflate.min.js?v=f1207c7b"></script>
 <script defer src="vault.js?v=912b3d8c"></script>
 <script defer src="brokers.js?v=8289b8e7"></script>
 <script defer src="local.js?v=d7436c37"></script>
+<script defer src="motion.js?v=c2080371"></script>
 <script defer src="link.js?v=b7fd8a87"></script>
 <script defer src="inbox.js?v=bacfd7af"></script>
-<script defer src="app.js?v=56bf2235"></script>
+<script defer src="app.js?v=7e7072b3"></script>
 <link rel="preload" as="script" fetchpriority="low" id="sdk" href="vendor/firebase-app-auth-firestore.js?v=4802b4fd">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
@@ -113,6 +114,7 @@
 <symbol id="ic-Activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
 </svg>
 
+<div id="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
 <button id="update-note" hidden><span data-label="新版本已就绪|A new version is ready|新版本已就緒"></span><b data-label="更新|Update|更新"></b></button>
 <div id="login-screen">
   <div class="ls-panel">
@@ -208,8 +210,10 @@
           <div class="plot" id="performance" tabindex="0" role="group" aria-label="盈亏图，可用左右箭头查看数据"></div>
         </div>
         <div class="tile clock-tile">
-          <div class="tile-head"><h2 data-label="24 小时盈亏|P&L by hour|24 小時盈虧"></h2><span class="quiet" data-label="北京时间|Beijing time|北京時間"></span></div>
+          <div class="tile-head"><h2 data-label="24 小时盈亏|P&L by hour|24 小時盈虧"></h2><label class="zone-pick"><span id="dial-zone-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg><select id="dial-zone" aria-label="表盘时区"></select></label></div>
           <figure class="dial" id="dial" tabindex="0" role="group" aria-label="24 小时盈亏表盘，可用左右箭头查看每小时数据"></figure>
+          <div id="market-hours"></div>
+          <p id="market-note"></p>
         </div>
         <div id="metrics" class="figures"></div>
       </section>
@@ -406,7 +410,7 @@
       <div class="panel">
         <div class="panel-header">
           <div class="panel-title"><span data-label="交易时段|Session Performance|交易時段">Session Performance</span></div>
-          <div class="session-sub session-zone"><svg class="ico" aria-hidden="true"><use href="#ic-Clock3"/></svg><span data-label="北京时间|Beijing time|北京時間">北京时间</span></div>
+          <div class="session-sub session-zone"><svg class="ico" aria-hidden="true"><use href="#ic-Clock3"/></svg><span>UTC+8</span></div>
         </div>
         <div class="session-grid" id="session-grid">
           <!-- populated by JS -->

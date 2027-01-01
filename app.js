@@ -1594,6 +1594,7 @@
     return map;
   }
 
+  const barParts=[];
   function overviewMetrics(s,closed) {
     const valid=s.count>0,pf=s.wins||s.losses;
     const split=(a,b)=>`<div class="split"><i style="flex:${a||0}"></i><i style="flex:${b||0}"></i></div>`;
@@ -1619,7 +1620,7 @@
         loc('累计盈亏从最高点回落的最大金额。横条表示目前回撤占它的比例。','Largest fall from a cumulative P&L peak. The bar shows the current drawdown against it.','累計盈虧從最高點回落的最大金額。橫條表示目前回撤占它的比例。')]
     ];
     hints=metrics;
-    $('net-value').textContent=metrics[0][1];
+    TBMotion.roll($('net-value'),valid?s.total:NaN,v=>Number.isFinite(v)?money(v):'—');
     $('net-value').className='net-value '+(s.total<-.0001?'drop':'');
     const streak=s.currentStreak;
     $('net-note').textContent=!valid?loc('导入或同步后，这里显示您的累计盈亏','Import or sync trades to see your result','匯入或同步後，這裡顯示您的累計盈虧'):
@@ -1628,32 +1629,86 @@
     $('metrics').innerHTML=metrics.slice(1).map(([name,value,sub,graphic],i)=>`<article class="tile kpi t${i}">
       <div class="k-title"><i>${icon(['Trophy','ChartNoAxesCombined','ArrowRightLeft','Activity'][i])}</i><span>${name}</span><button class="plain" data-metric="${i+1}" aria-label="${name}">${icon('Info')}</button></div>
       <strong class="k-value">${value}</strong>${graphic}<div class="k-sub">${sub}</div></article>`).join('');
+    $$('#metrics .split').forEach((bar,i)=>{
+      const [a,b]=bar.children,single=bar.matches('.single');
+      const part=!a?0:single?parseFloat(a.style.width)||0:(+a.style.flexGrow||0)/((+a.style.flexGrow||0)+(+b.style.flexGrow||0)||1);
+      if(a&&single)TBMotion.grow(a,'width',barParts[i]===undefined?undefined:barParts[i]+'%',part+'%');
+      if(a&&!single){a.style.flex=part;b.style.flex=1-part;TBMotion.grow(a,'flexGrow',barParts[i],part);TBMotion.grow(b,'flexGrow',barParts[i]===undefined?undefined:1-barParts[i],1-part)}
+      barParts[i]=part;
+    });
   }
 
-  // The dial reads entry times in Beijing wall time, like the rest of the journal.
-  let dialSeen=false;
+  // The dial can be read on another clock. Everything else in the journal stays in UTC+8.
+  const ZONE_KEY='tradebook_dial_zone',NEW_YORK='America/New_York';
+  const zoneText=zone=>{
+    const m=TBClock.offset(zone,Date.now()),h=Math.abs(m)/60;
+    return 'UTC'+(m?(m<0?'−':'+')+h:'');
+  };
+  const dialZones=()=>{
+    const here=-new Date().getTimezoneOffset(),list=[['480',480,''],['0',0,''],['ny',NEW_YORK,loc('纽约','New York','紐約')]];
+    if(here%60===0&&!list.some(z=>TBClock.offset(z[1],Date.now())===here))list.push(['here',here,loc('本机','This device','本機')]);
+    return list.map(([id,zone,name])=>({id,zone,text:zoneText(zone)+(name?' '+name:'')}));
+  };
+  let dialZone=null;
+  function readZone(){
+    if(!dialZone)try{dialZone=(!demo&&localStorage.getItem(ZONE_KEY))||'480'}catch{dialZone='480'}
+    const list=dialZones();
+    return list.find(z=>z.id===dialZone)||list[0];
+  }
+  let dialSeen=false,dialTurned=null;
   function dialState(rows) {
-    const hours=Array.from({length:24},()=>({net:0,count:0,wins:0,rows:[]}));
+    const {zone,text}=readZone(),hours=Array.from({length:24},()=>({net:0,count:0,wins:0,rows:[]}));
     for(const tr of rows){
-      const h=hours[Number(TBClock.wall(tr.entryDate).slice(11,13))],v=computePnL(tr);
-      if(!h||v===null)continue;
+      const at=timeOf(tr.entryDate),v=computePnL(tr);
+      if(v===null||!Number.isFinite(at))continue;
+      const h=hours[new Date(at+TBClock.offset(zone,at)*60000).getUTCHours()];
       h.net+=v;h.count++;h.wins+=v>0?1:0;h.rows.push(tr);
     }
-    const now=new Date(),wall=TBClock.wall(now),live=TBClock.session(now);
-    const edge=t=>{const [h,m]=t.split(':');return +h+m/60};
-    return {hours,
-      now:{hour:+wall.slice(11,13),minute:+wall.slice(14,16),text:wall.slice(11),session:TBClock.label(live.key,loc)},
-      sessions:TBClock.schedule(live.dst).map(o=>({label:TBClock.label(o.key,loc),start:edge(o.start),end:edge(o.end),live:o.key===live.key})),
-      money,tone,text:{best:loc('最赚钱的时段','Best hour','最賺錢的時段'),time:loc('北京时间','Beijing time','北京時間'),
+    const now=Date.now(),wall=new Date(now+TBClock.offset(zone,now)*60000),closed=TBClock.pause(now);
+    const sessions=TBClock.schedule(now,zone).map(o=>({...o,label:TBClock.label(o.key,loc)}));
+    const open=sessions.filter(o=>o.live).map(o=>o.label);
+    return {hours,sessions,closed,
+      now:{hour:wall.getUTCHours(),minute:wall.getUTCMinutes(),text:wall.toISOString().slice(11,16),
+        session:closed?loc(...closed):open.join(' · ')||TBClock.label(TBClock.session(now).key,loc)},
+      money,tone,text:{best:loc('最赚钱的时段','Best hour','最賺錢的時段'),time:text,
         rate:loc('胜率','wins','勝率'),none:loc('没有交易','No trades','沒有交易'),count:countText}};
   }
+  function marketHours({sessions,closed}) {
+    const now=Date.now(),days=loc('日一二三四五六','Sun Mon Tue Wed Thu Fri Sat').split(currentLang==='en'?' ':'');
+    const wait=o=>{
+      if(o.live)return loc('进行中','Open now','進行中');
+      const left=Math.ceil((o.start-now)/60000);
+      if(left<60)return loc(`${left} 分钟后`,`in ${left} min`,`${left} 分鐘後`);
+      if(left<1440)return loc(`${Math.round(left/60)} 小时后`,`in ${Math.round(left/60)} h`,`${Math.round(left/60)} 小時後`);
+      const day=days[new Date(o.start+TBClock.offset(readZone().zone,o.start)*60000).getUTCDay()];
+      return loc(`周${day}开盘`,`opens ${day}`,`週${day}開盤`);
+    };
+    $('market-hours').innerHTML=sessions.map(o=>`<div class="${o.live?'live':''}" data-session="${o.key}"><b>${o.label}</b><span>${o.range}</span><small>${wait(o)}</small></div>`).join('');
+    const turn=key=>TBClock.nextTurn(key),us=turn('newyork'),uk=turn('london');
+    const date=t=>t.date.slice(5).replace(/^0/,'').replace('-0','-').replace('-','/');
+    const summer=sessions.find(o=>o.key==='newyork').summer,season=s=>s?loc('夏令时','summer time','夏令時'):loc('冬令时','winter time','冬令時');
+    const same=summer===sessions.find(o=>o.key==='london').summer;
+    const state=same?loc(`现为${season(summer)}`,`Now on ${season(summer)}`,`現為${season(summer)}`):
+      loc(`纽约${season(summer)}，伦敦${season(!summer)}`,`New York ${season(summer)}, London ${season(!summer)}`,`紐約${season(summer)}，倫敦${season(!summer)}`);
+    const next=[[us,loc('纽约','New York','紐約')],[uk,loc('伦敦','London','倫敦')]].filter(x=>x[0]).sort((a,b)=>a[0].date<b[0].date?-1:1)
+      .map(([t,name])=>name+' '+date(t)).join(loc('、',', '));
+    $('market-note').textContent=(closed?loc(...closed)+' · ':'')+state+(next?loc(`，${next} 换季`,`. Changes: ${next}`,`，${next} 換季`):'');
+  }
   function drawDial(rows) {
-    const state=dialState(rows);
-    drawTradeDial($('dial'),{...state,animate:!dialSeen,onPick(i,range){
+    const state=dialState(rows),offset=TBClock.offset(readZone().zone,Date.now());
+    const turn=dialTurned===null?0:((dialTurned-offset)/60*15+540)%360-180;
+    dialTurned=offset;
+    drawTradeDial($('dial'),{...state,animate:!dialSeen,turn,onPick(i,range){
       const group=[...state.hours[i].rows].sort(sortByTime).reverse();
       $('day-detail').innerHTML=`<div class="day-summary"><span>${countText(group.length)}</span><strong class="${tone(totalOf(group))}">${money(totalOf(group))}</strong></div>`+group.map(compactRow).join('');
-      openSheet('day',range);
+      openSheet('day',range+' '+readZone().text);
     }});
+    marketHours(state);
+    document.documentElement.dataset.mood=state.closed?'rest':state.sessions.filter(o=>o.live).pop()?.key||'asia';
+    const list=dialZones(),pick=$('dial-zone');
+    pick.innerHTML=list.map(z=>`<option value="${z.id}">${z.text}</option>`).join('');
+    pick.value=readZone().id;
+    $('dial-zone-name').textContent=readZone().text;
     dialSeen=true;
   }
   setInterval(()=>{
@@ -1677,9 +1732,17 @@
     const score=rules.reduce((v,x)=>v+x[1],0)/6;
     $('score-value').textContent=list.length?score.toFixed(0):'—';
     $('score-ring').style.strokeDasharray=(list.length?score:0)+' 100';
-    $('radar').innerHTML=rules.map(([label,v,rule])=>`<div class="measure ${list.length&&v<40?'low':''}" title="${rule}"><div>${label}<b>${list.length?v.toFixed(0):'—'}</b></div><i style="--v:${list.length?v:0}%"></i></div>`).join('');
+    const marks=$('radar').children;
+    if(marks.length!==rules.length)$('radar').innerHTML=rules.map(()=>'<div class="measure"><div><span></span><b></b></div><i></i></div>').join('');
+    rules.forEach(([label,v,rule],i)=>{
+      const el=marks[i],[name,figure]=el.firstChild.children;
+      el.className='measure'+(list.length&&v<40?' low':'');el.title=rule;
+      name.textContent=label;figure.textContent=list.length?v.toFixed(0):'—';
+      el.lastChild.style.setProperty('--v',(list.length?v/100:0));
+    });
   }
 
+  let plotted='';
   function drawPerformance() {
     if (currentView!=='dashboard') return;
     const dd=mode==='dd', bars=mode==='day', rows=dashboardList.filter(isClosed);
@@ -1699,7 +1762,10 @@
       });
     }
     const name=dd?loc('回撤','Drawdown'):bars?loc('每日盈亏','Daily P&L','每日盈虧'):loc('累计盈亏','Net P&L','累計盈虧');
-    plotJournalChart($('performance'),{labels,bars,format:money,compact:short,escape:escapeHtml,
+    // The line is drawn in when it shows something new, not when the window is resized.
+    const shown=[mode,$('range').value,JSON.stringify(conditions),generation].join('|'),reveal=shown!==plotted;
+    plotted=shown;
+    plotJournalChart($('performance'),{reveal,labels,bars,format:money,compact:short,escape:escapeHtml,
       empty:emptyNote(),series:[{data,name,color:dd||sum<0?'var(--coral)':'var(--mint)'}],
       onPick:i=>showDay(keys[i],rows)});
     $$('#chart-modes button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mode===mode)));
@@ -1866,11 +1932,17 @@
     if($('utility').open)$('utility').close();
   }
   function wireOverview() {
+    TBMotion.start();
     const utility=$('utility');
     $('shade').onclick=closeNav;
+    $('dial-zone').onchange=e=>{
+      dialZone=e.target.value;
+      try{if(!demo)localStorage.setItem(ZONE_KEY,dialZone)}catch{}
+      drawDial(dashboardList.filter(isClosed));
+    };
     $('fold').onclick=()=>{
       if(matchMedia('(max-width: 800px)').matches)return closeNav();
-      document.body.classList.toggle('slim');
+      TBMotion.swap(()=>document.body.classList.toggle('slim'),'fold');
     };
     $('nav-open').onclick=()=>{
       document.body.classList.add('show-nav');
@@ -2128,8 +2200,9 @@
     const grid = $('session-grid');
     if (!grid) return;
     const list = getAnalyticsList();
+    const hoursNow=TBClock.schedule();
     const SESSIONS=TBClock.keys.map((key,i)=>({
-      key,name:TBClock.label(key,loc),color:['#ad7ef9','#299bfe','#14bd91'][i]
+      key,name:TBClock.label(key,loc),color:['var(--orange)','var(--accent)','var(--indigo)'][i],now:hoursNow[i]
     }));
     const outside=[];
 
@@ -2198,6 +2271,7 @@
           <div class="session-name">
             ${s.name}
             ${isBest ? `<span class="session-badge">${loc('净利最高','Top net P&L','淨利最高')}</span>` : ''}
+            <small class="session-hours">${s.now.range}</small>
           </div>
           <span class="session-pct">${pctOfTotal >= 0 ? '+' : ''}${pctOfTotal}%</span>
         </div>
@@ -2592,7 +2666,7 @@
     if (!raw.symbol) return fail(loc("请选择交易品种","Symbol is required","請選擇交易品種"));
     if (!entryDate||!exitDate) {
       $('ticket-clock').open=true;
-      return fail(loc('请核对北京时间','Check Beijing time','請核對北京時間'));
+      return fail(loc('请核对时间（UTC+8）','Check the time (UTC+8)','請核對時間（UTC+8）'));
     }
     if (isNaN(raw.qty) || raw.qty <= 0) return fail(loc("数量必须大于零","Size must be greater than 0","數量必須大於零"));
     if (isNaN(raw.entry) || raw.entry <= 0) return fail(loc("入场价必须大于零","Entry price must be > 0","入場價必須大於零"));
@@ -2670,7 +2744,7 @@
       <div><strong>${escapeHtml(tr.symbol)}</strong><small>${asset[tr.asset]||''} · ${sideText(tr)}</small></div>
       <div><strong class="${tone(pnl)}">${pnl===null?t('result.open'):money(pnl)}</strong><small>${fmtR(r)}</small></div>
       </div>
-      <div class="time-line"><span>${loc('入场 · 北京时间','Entry · Beijing','進場 · 北京時間')}<b>${fmtDate(tr.entryDate)}</b></span>${icon('ArrowRight')}<span>${loc('出场','Exit','出場')}<b>${isClosed(tr)?fmtDate(tr.exitDate):'—'}</b></span></div>
+      <div class="time-line"><span>${loc('入场 · UTC+8','Entry · UTC+8','進場 · UTC+8')}<b>${fmtDate(tr.entryDate)}</b></span>${icon('ArrowRight')}<span>${loc('出场','Exit','出場')}<b>${isClosed(tr)?fmtDate(tr.exitDate):'—'}</b></span></div>
       <div class="trade-fields">${fields.map(([label,value])=>`<div>${label}<b>${escapeHtml(value)}</b></div>`).join('')}</div>
       ${tr.notes?`<div class="trade-note"><b>${loc('复盘笔记','Notes','複盤筆記')}</b><p>${escapeHtml(tr.notes)}</p></div>`:''}
       <div class="trade-images">${images.map(src=>`<img src="${escapeHtml(src)}" alt="交易截图" data-zoom>`).join('')}</div>`;
@@ -2879,7 +2953,7 @@
 
     // Theme
     $$('#theme-toggle button').forEach(b => {
-      b.addEventListener('click', () => applyTheme(b.dataset.themeVal));
+      b.addEventListener('click', () => {if(b.dataset.themeVal!==currentTheme)TBMotion.swap(()=>applyTheme(b.dataset.themeVal),'theme')});
     });
 
     // Trade modal
@@ -3220,7 +3294,7 @@
         const risk=Math.round((80+random()*125)/(mult*tick))*tick;
         const profit=random()>.43?(.3+random()*1.95):-(.52+random()*.48);
         const exit=entry+sign*Math.round(profit*risk/tick)*tick;
-        // Spread demo rows across the three Beijing sessions on any device.
+        // Spread demo rows across the three sessions on any device.
         const hour=[10,18,23][i];
         const entryDate=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),hour-8,Math.floor(random()*36)));
         const exitDate=new Date(+entryDate+60000*(Math.floor(random()*18)+4));
