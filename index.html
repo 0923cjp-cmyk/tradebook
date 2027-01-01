@@ -15,7 +15,7 @@
   try{theme=localStorage.getItem('tradebook_theme')||'';seen=localStorage.getItem('tradebook_device')}catch(e){}
   if(seen==='in'||(seen===null&&theme))d.classList.add('returning');
   if(theme==='dark'){d.dataset.theme=theme;document.querySelector('meta[name=theme-color]').content='#000000'}
-  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=17213c75']){
+  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=590e0f96']){
     const l=document.createElement('link');
     Object.assign(l,{rel:'preload',as:'font',type:'font/woff2',crossOrigin:'',href:f});document.head.append(l);
   }
@@ -26,11 +26,13 @@
 <link rel="stylesheet" href="ticket.css?v=31727280">
 <link rel="stylesheet" href="link.css?v=76212898">
 <link rel="stylesheet" href="sheets.css?v=43f9faf6">
-<link rel="stylesheet" href="skin.css?v=1ee082b3">
+<link rel="stylesheet" href="skin.css?v=87731f81">
+<link rel="stylesheet" href="plans.css?v=5a8cc7fd">
 <link rel="stylesheet" href="firms.css?v=ad5928b9">
 <script defer src="session-clock.js?v=52e36a90"></script>
 <script defer src="marks.js?v=b8d2d766"></script>
 <script defer src="plot.js?v=ba58d828"></script>
+<script defer src="curves.js?v=f7d41336"></script>
 <script defer src="dial.js?v=ef8a6bbb"></script>
 <script defer src="vendor/fflate.min.js?v=f1207c7b"></script>
 <script defer src="vault.js?v=4e2761cf"></script>
@@ -40,7 +42,7 @@
 <script defer src="link.js?v=b7fd8a87"></script>
 <script defer src="inbox.js?v=730415e4"></script>
 <script defer src="firms.js?v=6c7fa2cf"></script>
-<script defer src="app.js?v=0174358a"></script>
+<script defer src="app.js?v=4af12ae2"></script>
 <link rel="preload" as="script" fetchpriority="low" id="sdk" href="vendor/firebase-app-auth-firestore.js?v=4802b4fd">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
@@ -453,7 +455,15 @@
       <div class="topbar">
         <h1 class="page-title" data-i18n="page.strategies.title">策略管理</h1>
         <div class="topbar-actions">
-          <button class="btn primary" id="btn-add-strategy"><svg class="ico" aria-hidden="true"><use href="#ic-Plus"/></svg><span data-i18n="btn.newStrategy">新建策略</span></button>
+          <label class="btn period"><svg class="ico" aria-hidden="true"><use href="#ic-CalendarDays"/></svg><span id="plan-span-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg>
+            <select id="plan-span" aria-label="策略日期范围">
+              <option value="all" data-label="全部时间|All time|全部時間"></option>
+              <option value="30" data-label="近 30 天|Last 30 days|近 30 天"></option>
+              <option value="90" data-label="近 90 天|Last 90 days|近 90 天"></option>
+              <option value="m" data-label="本月|This month|本月"></option>
+              <option value="ytd" data-label="今年|This year|今年"></option>
+            </select></label>
+          <button class="btn primary" id="btn-add-strategy" aria-label="新建策略"><svg class="ico" aria-hidden="true"><use href="#ic-Plus"/></svg><span data-i18n="btn.newStrategy">新建策略</span></button>
         </div>
       </div>
       <div class="playbook" id="playbook">
@@ -462,7 +472,9 @@
             <label class="zone-pick"><span id="plan-sort-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg>
               <select id="plan-sort" aria-label="排序方式">
                 <option value="net" data-label="净盈亏|Net P&amp;L|淨盈虧"></option><option value="rate" data-label="胜率|Win rate|勝率"></option>
-                <option value="factor" data-label="盈利因子|Profit factor|盈利因子"></option><option value="count" data-label="交易笔数|Trades|交易筆數"></option>
+                <option value="factor" data-label="盈利因子|Profit factor|盈利因子"></option><option value="avg" data-label="平均 R|Avg R|平均 R"></option>
+                <option value="exp" data-label="单笔期望|Expectancy|單筆期望"></option><option value="dd" data-label="最大回撤|Max drawdown|最大回撤"></option>
+                <option value="count" data-label="交易笔数|Trades|交易筆數"></option>
               </select></label>
           </div>
           <div id="plan-list"></div>

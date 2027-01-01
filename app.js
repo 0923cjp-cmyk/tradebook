@@ -705,6 +705,7 @@
       await commitPlan(nextTrades,nextPlans);
       if(renamed&&conditions.strategy===original.name)conditions.strategy=name;
       planBusy=false;closeStrategyModal();
+      if(!original&&currentView==='strategies')openPlan(data.id);
       showToast(loc('策略已保存','Strategy saved'),'success');
     }catch(e){showToast(e.message,'error')}
     finally{planBusy=false;modal.inert=false}
@@ -736,10 +737,11 @@
     updateStrategyDropdown();
     render();
   }
-  /* Strategies: a ranking to compare them, and one page for the chosen strategy. Trades without a
-     strategy wait in one place and are filed from there. On a phone the page slides over the list. */
-  const INBOX='*',PLAN_SLOTS=[['#b87d00','#d28e05'],['#257de0','#338ced'],['#e0602a','#e76624'],['#009e80','#00a888'],['#6a4ce2','#9887ef'],['#008a17','#0aac23'],['#cf3a78','#e24d8b'],['#6f7f77','#8a9a92']];
-  let planAt=null,planPicked=new Set(),planShown=40,planScroll=0;
+  /* Strategies: every strategy on one chart, a ranking, and one page for the chosen strategy. Trades
+     without a strategy wait in one place and are filed from there. On a phone the page slides over the list.
+     planAt is the strategy on screen, or null for all of them together. */
+  const INBOX='*',FEW=10,PLAN_SLOTS=[['#b87d00','#d28e05'],['#257de0','#338ced'],['#e0602a','#e76624'],['#009e80','#00a888'],['#6a4ce2','#9887ef'],['#008a17','#0aac23'],['#cf3a78','#e24d8b'],['#6f7f77','#8a9a92']];
+  let planAt=null,planPicked=new Set(),planShown=40,planScroll=0,planUnit='$',planCut='session',planGrid='session';
   const narrow=()=>innerWidth<=989;
   const colorGap=(a,b)=>Math.hypot(...channels(a).map((v,i)=>v-channels(b)[i]));
   const channels=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
@@ -755,16 +757,20 @@
     }
     return out;
   }
+  // How the ranking can be ordered: the value, higher first.
+  const PLAN_BY={net:b=>b.stats.total,rate:b=>b.stats.winRate,factor:b=>Math.min(b.stats.profitFactor||0,1e6),
+    avg:b=>b.scored?b.stats.avgR:-1e9,exp:b=>b.stats.expectancy,dd:b=>-b.stats.maxDrawdown,count:b=>b.closed.length};
   function planBook(){
     const groups=new Map(strategies.map(s=>[s,[]])),loose=[];
     for(const tr of trades){const s=resolvePlan(tr);(s?groups.get(s):loose).push(tr)}
+    const span=$('plan-span').value||'all',today=fmtDateOnly(new Date()),from=span==='all'?'':periodStart(span,today);
     const colors=planColors(),book=strategies.map((s,i)=>{
-      const rows=groups.get(s).sort(sortByTime),closed=rows.filter(isClosed);
-      return {s,i,rows,closed,stats:calcStats(closed),color:colors.get(s)};
+      const every=groups.get(s),rows=(from?every.filter(tr=>{const day=keyOf(tr);return day>=from&&day<=today}):every).sort(sortByTime),closed=rows.filter(isClosed);
+      return {s,i,rows,closed,every:every.length,scored:closed.filter(tr=>computeR(tr)!==null).length,stats:calcStats(closed),color:colors.get(s)};
     });
-    const by={net:b=>b.stats.total,rate:b=>b.stats.winRate,factor:b=>Math.min(b.stats.profitFactor||0,1e6),count:b=>b.closed.length}[$('plan-sort').value||'net'];
-    book.sort((a,b)=>(!!b.closed.length-!!a.closed.length)||(a.closed.length?by(b)-by(a):0)||a.i-b.i);
-    return {book,loose:loose.sort(sortByTime).reverse()};
+    const by=PLAN_BY[$('plan-sort').value]||PLAN_BY.net;
+    book.sort((a,b)=>(!!b.closed.length-!!a.closed.length)||(!!b.rows.length-!!a.rows.length)||(a.closed.length?by(b)-by(a):0)||a.i-b.i);
+    return {book,loose:loose.sort(sortByTime).reverse(),spanned:!!from};
   }
   function sparkLine(rows){
     if(!rows.length)return '<i class="plan-flat"></i>';
@@ -781,38 +787,158 @@
   }
   const planLines=text=>String(text||'').split(/\n+/).map(x=>x.replace(/^\s*(?:[-*•·]|\d+[.、)）])\s*/,'').trim()).filter(Boolean);
   function renderStrategies(){
-    const {book,loose}=planBook(),empty=!strategies.length;
+    const {book,loose,spanned}=planBook(),empty=!strategies.length;
     $('playbook').hidden=empty;$('strategies-empty').hidden=!empty;
     if(empty){
       $('strategies-empty').innerHTML=`${icon('Layers3')}<h2>${loc('还没有策略','No strategies yet','還沒有策略')}</h2><p>${loc('把您的入场规则写成一条策略，再关联已有交易，就能看出哪套打法真正赚钱。','Write down your entry rules as a strategy, then link trades to see which setup really pays.','把您的進場規則寫成一條策略，再關聯已有交易，就能看出哪套打法真正賺錢。')}</p><button class="btn primary" data-saction="create">${icon('Plus')}${loc('新建策略','New strategy','新建策略')}</button>`;
       return;
     }
     $('plan-sort-name').textContent=$('plan-sort').selectedOptions[0].text;
+    $('plan-span-name').textContent=$('plan-span').selectedOptions[0].text;
     if(planAt===INBOX?!loose.length:planAt&&!book.some(b=>b.s.id===planAt))planAt=null;
-    const shown=planAt||(narrow()?null:book[0].s.id);
     $('view-strategies').classList.toggle('reading',!!planAt);
-    $('plan-list').innerHTML=(loose.length?`<button class="plan-row plan-inbox" data-plan="${INBOX}" aria-current="${shown===INBOX}"><i>${icon('ListFilter')}</i>
+    const used=book.filter(b=>b.rows.length),idle=book.filter(b=>!b.rows.length),closed=used.flatMap(b=>b.closed),net=totalOf(closed);
+    const row=({s,closed,rows,stats,color})=>`<button class="plan-row" data-plan="${escapeHtml(s.id)}" aria-current="${planAt===s.id}" style="--c:${color}"><i></i>
+        <span><b>${escapeHtml(s.name)}</b><small>${closed.length?countText(closed.length)+' · '+loc('胜率','wins','勝率')+' '+stats.winRate.toFixed(0)+'%':loc('持仓中','Open position','持倉中')}</small></span>
+        ${sparkLine(closed)}<strong class="${closed.length?tone(stats.total):'quiet'}">${closed.length?brief(stats.total):'—'}</strong></button>`;
+    $('plan-list').innerHTML=(used.length?`<button class="plan-row plan-all" data-plan="" aria-current="${!planAt}"><i>${icon('ChartNoAxesCombined')}</i>
+        <span><b>${loc('全部策略','All strategies','全部策略')}</b><small>${loc('放在一起比较','Side by side','放在一起比較')}</small></span><strong class="${closed.length?tone(net):'quiet'}">${closed.length?brief(net):'—'}</strong></button>`:'')+
+      (loose.length?`<button class="plan-row plan-inbox" data-plan="${INBOX}" aria-current="${planAt===INBOX}"><i>${icon('ListFilter')}</i>
         <span><b>${loc('待归类','Not filed yet','待歸類')}</b><small>${loc('选中交易，一键归入策略','Pick trades and file them','選中交易，一鍵歸入策略')}</small></span><em>${loose.length}</em></button>`:'')+
-      book.map(({s,closed,rows,stats,color})=>`<button class="plan-row" data-plan="${escapeHtml(s.id)}" aria-current="${shown===s.id}" style="--c:${color}"><i></i>
-        <span><b>${escapeHtml(s.name)}</b><small>${closed.length?countText(closed.length)+' · '+loc('胜率','wins','勝率')+' '+stats.winRate.toFixed(0)+'%':rows.length?loc('持仓中','Open position','持倉中'):loc('还没有交易','No trades yet','還沒有交易')}</small></span>
-        ${sparkLine(closed)}<strong class="${closed.length?tone(stats.total):'quiet'}">${closed.length?(Math.abs(stats.total)>=10000?(stats.total>0?'+':'')+short(stats.total):fmtMoney(stats.total,stats.total>0,0)):'—'}</strong></button>`).join('');
-    $('plan-page').innerHTML=!shown?'':shown===INBOX?inboxPage(loose,book):planPage(book.find(b=>b.s.id===shown),loose);
-    planChart=shown&&shown!==INBOX?book.find(b=>b.s.id===shown):null;
+      used.map(row).join('')+
+      (idle.length?`${used.length?`<h3 class="plan-rest">${spanned?loc('这段时间没有交易','No trades in this period','這段時間沒有交易'):loc('还没有交易','No trades yet','還沒有交易')}</h3>`:''}${idle.map(({s,color})=>`<button class="plan-row plan-idle" data-plan="${escapeHtml(s.id)}" aria-current="${planAt===s.id}" style="--c:${color}"><i></i><span><b>${escapeHtml(s.name)}</b></span>${icon('ChevronRight')}</button>`).join('')}`:'');
+    const one=planAt&&planAt!==INBOX?book.find(b=>b.s.id===planAt):null;
+    planChart=one||(planAt?null:used.filter(b=>b.closed.length));
+    $('plan-page').innerHTML=one?planPage(one,loose,spanned):planAt?inboxPage(loose,book):comparePage(book,loose,spanned);
+    for(const group of $('plan-page').querySelectorAll('.segments'))TBMotion.slide(group);
     drawPlanChart(true);
   }
+  // Whole dollars, and thousands as k once the figure is long.
+  const brief=v=>Math.abs(v)>=10000?(v>0?'+':'')+short(v):fmtMoney(v,v>0,0);
+  const axis=v=>short(Math.abs(v)>=100?Math.round(v):v);
+  // R is only offered where stops were recorded; otherwise the charts stay in money.
+  const inR=list=>planUnit==='R'&&list.some(b=>b.scored);
+  const fmtRs=v=>(v>.005?'+':v<-.005?'−':'')+Math.abs(v).toFixed(2)+'R',shortR=v=>(v<0?'−':'')+(+Math.abs(v).toFixed(2))+'R';
+  const unitPick=list=>{
+    const some=list.some(b=>b.scored),r=inR(list);
+    return `<div class="segments plan-unit" role="group" aria-label="${loc('曲线单位','Chart unit','曲線單位')}"><button data-unit="$" aria-pressed="${!r}">${loc('金额','Money','金額')}</button><button data-unit="R" aria-pressed="${r}" ${some?'':`disabled title="${loc('交易填了止损才能算 R','R needs a stop on the trade','交易填了停損才能算 R')}"`}>${loc('R 倍数','R multiple','R 倍數')}</button></div>`;
+  };
+  const skipNote=list=>{
+    const n=inR(list)?list.reduce((n,b)=>n+b.closed.length-b.scored,0):0;
+    return `<p class="plan-note" id="plan-skip" ${n?'':'hidden'}>${loc(`${n} 笔没有填止损，算不出 R，没有计入`,`${countText(n)} without a stop left out`,`${n} 筆沒有填停損，算不出 R，沒有計入`)}</p>`;
+  };
+  const dayAt=key=>Date.parse(key+'T00:00:00Z');
+  const dayText=(t,kind)=>{
+    const d=new Date(t),m=d.getUTCMonth()+1,day=d.getUTCDate();
+    if(kind==='full')return fmtDayTitle(t);
+    return kind==='month'?(m===1||kind==='year'?String(d.getUTCFullYear())+'/':'')+(m===1?'1':loc(m+'月',d.toLocaleString('en',{month:'short',timeZone:'UTC'}))):String(m).padStart(2,'0')+'/'+String(day).padStart(2,'0');
+  };
+  const fmtDayTitle=t=>new Date(t).toLocaleDateString(currentLang,{timeZone:'UTC',year:'numeric',month:'short',day:'numeric',weekday:'short'});
   let planChart=null;
   function drawPlanChart(reveal){
     const host=$('plan-chart');
     if(!host||!planChart||currentView!=='strategies')return;
-    const rows=planChart.closed;let sum=0;
-    const data=[0,...rows.map(tr=>sum+=computePnL(tr))],day=tr=>keyOf(tr).slice(5).replace('-','/');
-    plotJournalChart(host,{reveal,format:money,compact:short,escape:escapeHtml,empty:'',
-      labels:[{short:rows.length<20?'':day(rows[0]),full:loc('起点','Start','起點')},...rows.map((tr,i)=>({short:day(tr),full:fmtDate(when(tr))+' · '+tr.symbol+' #'+(i+1)}))],
-      series:[{data,name:loc('累计盈亏','Net P&L','累計盈虧'),color:sum<0?'var(--coral)':'var(--mint)'}],
-      onPick:i=>{if(i>0)openDetail(rows[i-1].id)}});
+    if(Array.isArray(planChart)){
+      const r=inR(planChart),worn=new Set();
+      return TBCurves.compare(host,{reveal,tone,format:r?fmtRs:money,compact:r?shortR:axis,escape:escapeHtml,dateText:dayText,onPick:openPlan,
+        lines:planChart.map(({s,closed,color},i)=>{
+          const points=[];let sum=0;
+          for(const tr of closed){
+            const v=r?computeR(tr):computePnL(tr),day=dayAt(keyOf(tr));
+            if(v===null)continue;
+            sum+=v;
+            if(points.length&&points[points.length-1][0]===day)points[points.length-1][1]=sum;else points.push([day,sum]);
+          }
+          // Eight colours are as many as the eye keeps apart. Later strategies stay grey until pointed at.
+          const plain=i>=8||worn.has(color);
+          worn.add(color);
+          return {id:s.id,name:s.name,color:plain?'var(--text-2)':color,plain,points};
+        })});
+    }
+    const r=inR([planChart]),rows=planChart.closed.filter(tr=>!r||computeR(tr)!==null),unit=r?fmtRs:money;
+    TBCurves.trades(host,{reveal,color:planChart.color,places:rows.length<4?6:rows.length<9?10:rows.length,format:unit,compact:r?shortR:axis,escape:escapeHtml,
+      words:{each:loc('逐笔盈亏','Each trade','逐筆盈虧'),one:loc('本笔','This trade','本筆'),sum:loc('累计','Total','累計'),below:loc('距高点','Below peak','距高點')},
+      rows:rows.map((tr,i)=>({v:r?computeR(tr):computePnL(tr),short:keyOf(tr).slice(5).replace('-','/'),full:fmtDate(when(tr))+' · '+tr.symbol+' #'+(i+1)})),
+      onPick:i=>openDetail(rows[i].id)});
+  }
+  // A trade belongs to one part of each split.
+  const WEEK=['日','一','二','三','四','五','六'];
+  const SPLITS={
+    session:{name:()=>loc('时段','Session','時段'),key:tr=>TBClock.session(tr.entryDate)?.key||'outside',order:['asia','london','before','newyork','after','break','weekend','outside'],text:k=>TBClock.label(k,loc)},
+    symbol:{name:()=>loc('品种','Symbol','品種'),key:tr=>tr.symbol,text:k=>k},
+    side:{name:()=>loc('方向','Side','方向'),key:tr=>tr.side,order:['LONG','SHORT'],text:k=>sideText({side:k})},
+    weekday:{name:()=>loc('星期','Weekday','星期'),key:tr=>String(new Date(dayAt(fmtDateOnly(tr.entryDate))).getUTCDay()),order:['1','2','3','4','5','6','0'],text:k=>loc('周'+WEEK[k],['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][k],'週'+WEEK[k])},
+    month:{name:()=>loc('月份','Month','月份'),key:tr=>keyOf(tr).slice(0,7),text:k=>k.replace('-','/')}
+  };
+  function splitUp(list,kind){
+    const {key,order}=SPLITS[kind],parts=new Map();
+    for(const tr of list){const k=key(tr);if(!parts.has(k))parts.set(k,[]);parts.get(k).push(tr)}
+    const rows=[...parts].map(([k,l])=>({k,n:l.length,net:totalOf(l),wins:l.filter(tr=>computePnL(tr)>0).length}));
+    return order?rows.sort((a,b)=>order.indexOf(a.k)-order.indexOf(b.k)):kind==='month'?rows.sort((a,b)=>a.k<b.k?1:-1).slice(0,8):rows.sort((a,b)=>Math.abs(b.net)-Math.abs(a.net)).slice(0,8);
+  }
+  const splitPick=(name,kinds,now)=>`<div class="segments" role="group">${kinds.map(k=>`<button data-${name}="${k}" aria-pressed="${k===now}">${SPLITS[k].name()}</button>`).join('')}</div>`;
+  // All strategies together: their curves, how they measure up, and where each one earns.
+  function comparePage(book,loose,spanned){
+    const list=book.filter(b=>b.closed.length);
+    if(!list.length)return `<section class="tile plan-main plan-none">${icon('ChartNoAxesCombined')}<h2>${spanned?loc('这段时间没有已平仓的交易','No closed trades in this period','這段時間沒有已平倉的交易'):loc('还没有可以比较的策略','Nothing to compare yet','還沒有可以比較的策略')}</h2>
+      <p>${spanned?loc('换一个时间范围再看。','Try a longer period.','換一個時間範圍再看。'):loose.length?loc('把已有交易归入策略，每条策略就会有自己的收益曲线。','File your trades under strategies and each one gets its own curve.','把已有交易歸入策略，每條策略就會有自己的收益曲線。'):loc('记下交易时选好策略，每条策略就会有自己的收益曲线。','Choose a strategy when you record a trade and each one gets its own curve.','記下交易時選好策略，每條策略就會有自己的收益曲線。')}</p>
+      ${spanned?`<button class="btn" data-span-all>${loc('看全部时间','Show all time','看全部時間')}</button>`:loose.length?`<button class="btn primary" data-plan="${INBOX}">${loc(`归类 ${loose.length} 笔交易`,`File ${countText(loose.length)}`,`歸類 ${loose.length} 筆交易`)}</button>`:''}</section>`;
+    return `<section class="tile plan-curves"><div class="tile-head"><h2>${loc('收益曲线','Equity curves','收益曲線')}</h2>${unitPick(list)}</div>
+        <div class="plot" id="plan-chart" tabindex="0" role="group" aria-label="${loc('各策略累计盈亏曲线，可用左右箭头查看','Equity curve of every strategy','各策略累計盈虧曲線，可用左右箭頭查看')}"></div>
+        <div class="plan-legend">${list.slice(0,8).map(b=>`<button type="button" data-show="${escapeHtml(b.s.id)}" aria-pressed="false" style="--c:${b.color}"><i></i>${escapeHtml(b.s.name)}</button>`).join('')}</div>
+        ${skipNote(list)}</section>
+      ${planMatrix(list)}${planHeat(list)}`;
+  }
+  function planMatrix(list){
+    const sort=$('plan-sort').value,fair=list.filter(b=>b.closed.length>=FEW);
+    const cols=[
+      ['rate',loc('胜率','Win rate','勝率'),b=>b.stats.winRate,v=>v.toFixed(0)+'%',100],
+      ['factor',loc('盈利因子','Profit factor'),b=>b.stats.profitFactor,ratio],
+      ['avg',loc('平均 R','Avg R'),b=>b.scored?b.stats.avgR:null,fmtR],
+      ['exp',loc('单笔期望','Expectancy','單筆期望'),b=>b.stats.expectancy,v=>Math.abs(v)>=1000?brief(v):money(v)],
+      ['dd',loc('最大回撤','Drawdown'),b=>b.stats.maxDrawdown,v=>brief(-v),0,true],
+      ['count',loc('笔数','Trades','筆數'),b=>b.closed.length,v=>v,0]
+    ].map(([key,name,read,text,full,low])=>{
+      const seen=fair.map(read).filter(v=>v!==null),top=Math.max(full||0,...list.map(read).filter(Number.isFinite).map(Math.abs))||1;
+      return {key,name,read,text,top,best:fair.length>1&&key!=='count'&&seen.length?(low?Math.min(...seen):Math.max(...seen)):null};
+    });
+    // A narrow screen has room for one measure at a time: the one the ranking uses.
+    const now=cols.some(c=>c.key===sort)?sort:'rate';
+    return `<section class="tile plan-measure"><div class="tile-head"><h2>${loc('指标对比','How they measure up','指標對比')}</h2></div>
+      <div class="gauges" role="table"><div class="gauges-head" role="row"><span role="columnheader">${loc('策略','Strategy','策略')}</span>${cols.map(c=>`<button role="columnheader" data-by="${c.key}" class="${now===c.key?'now':''}" aria-pressed="${sort===c.key}">${c.name}${sort===c.key?icon('ChevronDown'):''}</button>`).join('')}</div>
+      ${list.map(b=>{const few=b.closed.length<FEW;return `<div class="gauges-row${few?' few':''}" role="row" data-row="${escapeHtml(b.s.id)}" style="--c:${b.color}"><button role="rowheader" data-plan="${escapeHtml(b.s.id)}"><i></i><b>${escapeHtml(b.s.name)}</b></button>${cols.map(c=>{
+        const v=c.read(b),won=!few&&v!==null&&v===c.best;
+        return `<div role="cell" data-name="${c.name}" class="${c.key}${now===c.key?' now':''}${won?' best':''}${v!==null&&v<0?' minus':''}"><strong>${v===null?'—':c.text(v)}${won?icon('Star'):''}</strong><u style="--w:${v===null?0:(Math.min(1,Math.abs(Number.isFinite(v)?v:c.top)/c.top)*100).toFixed(1)}%"></u></div>`}).join('')}</div>`}).join('')}</div>
+      <p class="plan-note">${fair.length<list.length?loc(`灰色的不足 ${FEW} 笔，样本太少，先不参与评比`,`Grey: under ${FEW} trades, too few to judge`,`灰色的不足 ${FEW} 筆，樣本太少，先不參與評比`):loc('星标是这一列表现最好的策略','A star marks the best in each column','星標是這一列表現最好的策略')}</p></section>`;
+  }
+  function planHeat(list){
+    const split=SPLITS[planGrid],rows=list.map(b=>({b,parts:new Map(splitUp(b.closed,planGrid).map(p=>[p.k,p]))}));
+    const core=planGrid==='session'?['asia','london','newyork']:['1','2','3','4','5'],seen=new Set([...core,...rows.flatMap(r=>[...r.parts.keys()])]),keys=split.order.filter(k=>seen.has(k));
+    const top=Math.max(1,...rows.flatMap(r=>[...r.parts.values()].map(p=>Math.abs(p.net))));
+    const cell=p=>p?`<div role="cell" class="${tone(p.net)}" style="--a:${(10+Math.sqrt(Math.abs(p.net)/top)*50).toFixed(0)}%"><strong>${brief(p.net)}</strong><small>${loc(p.n+' 笔',p.n,p.n+' 筆')} · ${Math.round(p.wins/p.n*100)}%</small></div>`:'<div role="cell" class="nil"></div>';
+    return `<section class="tile plan-where"><div class="tile-head"><h2>${planGrid==='session'?loc('时段表现','By session','時段表現'):loc('星期表现','By weekday','星期表現')}</h2>${splitPick('grid',['session','weekday'],planGrid)}</div>
+      <div class="heat-scroll"><div class="heat" role="table" style="--n:${keys.length}"><div role="row"><span></span>${keys.map(k=>`<span role="columnheader">${k==='before'?loc('纽约盘前','NY pre','紐約盤前'):split.text(k)}</span>`).join('')}</div>
+      ${rows.map(({b,parts})=>`<div role="row" data-row="${escapeHtml(b.s.id)}" style="--c:${b.color}"><button role="rowheader" data-plan="${escapeHtml(b.s.id)}"><i></i><b>${escapeHtml(b.s.name)}</b></button>${keys.map(k=>cell(parts.get(k))).join('')}</div>`).join('')}</div></div>
+      <p class="plan-note">${loc('颜色越深，赚得或亏得越多。小字是笔数和胜率','Deeper colour means a larger result. Below it: trades and win rate','顏色越深，賺得或虧得越多。小字是筆數和勝率')}</p></section>`;
+  }
+  function splitRows(list){
+    const parts=splitUp(list,planCut),peak=Math.max(1,...parts.map(p=>Math.abs(p.net)));
+    return parts.map(p=>`<div ${planCut==='session'?`data-session="${p.k}"`:''}><b>${escapeHtml(SPLITS[planCut].text(p.k))}</b><strong class="${tone(p.net)}">${money(p.net)}</strong><i class="${tone(p.net)}"><u style="width:${(Math.abs(p.net)/peak*100).toFixed(1)}%"></u></i><small>${countText(p.n)} · ${loc('胜率','wins','勝率')} ${Math.round(p.wins/p.n*100)}%</small></div>`).join('');
+  }
+  // How far trades ran, in steps of one R. The shape tells whether wins are larger than losses.
+  function spreadTile(list){
+    const all=list.map(computeR).filter(v=>v!==null);
+    if(all.length<5)return '';
+    const names=['≤−2R','−1R','0','1R','2R','3R','≥4R'],counts=names.map(()=>0);
+    for(const v of all)counts[Math.max(-2,Math.min(4,Math.round(v)))+2]++;
+    const top=Math.max(...counts),mean=l=>l.length?Math.abs(l.reduce((a,b)=>a+b,0)/l.length).toFixed(2)+'R':'—';
+    return `<section class="tile plan-spread"><div class="tile-head"><h2>${loc('R 倍数分布','R distribution','R 倍數分佈')}</h2></div>
+      <p class="plan-pairing"><span>${loc('平均赚','Avg win','平均賺')}<b class="gain">${mean(all.filter(v=>v>0))}</b></span><span>${loc('平均亏','Avg loss','平均虧')}<b class="drop">${mean(all.filter(v=>v<0))}</b></span></p>
+      <div class="r-bars">${counts.map((n,i)=>`<div class="${i<2?'drop':i>2?'gain':'even'}"><small>${n||''}</small><u style="height:${(n/top*100).toFixed(1)}%"></u><span>${names[i]}</span></div>`).join('')}</div></section>`;
   }
   const planBack=()=>`<button class="plan-back" data-plan-back>${icon('ChevronLeft')}${loc('策略管理','Strategies','策略管理')}</button>`;
-  function planPage({s,rows,closed,stats:a,color},loose){
+  function planPage(one,loose,spanned){
+    const {s,rows,closed,stats:a,color,every}=one;
     const k=escapeHtml(s.id),n=closed.length,act=(name,i,text,cls='btn')=>`<button class="${cls}" data-saction="${name}" data-sid="${k}" ${cls==='plain'?`aria-label="${text}" title="${text}"`:''}>${icon(i)}${cls==='plain'?'':text}</button>`;
     const market={trending:loc('趋势行情','Trending','趨勢行情'),ranging:loc('震荡行情','Ranging','震盪行情'),volatile:loc('高波动','Volatile','高波動')}[s.market];
     const tags=[market,s.risk&&loc(`单笔风险 ${s.risk}%`,`Risk ${s.risk}%`,`單筆風險 ${s.risk}%`),s.rr&&loc(`最低盈亏比 ${s.rr}`,`Min R:R ${s.rr}`,`最低盈虧比 ${s.rr}`)].filter(Boolean);
@@ -830,24 +956,26 @@
     const ruleTile=`<section class="tile plan-rules"><div class="tile-head"><h2>${loc('交易规则','Rules','交易規則')}</h2>${rules.length?`<button class="text-link" data-saction="edit" data-sid="${k}">${loc('编辑','Edit','編輯')}</button>`:''}</div>
       ${rules.length?rules.map(([name,lines])=>`<h3>${name}</h3>${lines.length>1?`<ul>${lines.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ul>`:`<p>${escapeHtml(lines[0])}</p>`}`).join(''):
         `<div class="plan-void"><p>${loc('写下入场和离场条件，复盘时就能对照自己有没有按规则做。','Write down when to enter and when to leave, then check each trade against it.','寫下進場和離場條件，覆盤時就能對照自己有沒有按規則做。')}</p>${act('edit','NotebookPen',loc('写规则','Write the rules','寫規則'))}</div>`}</section>`;
+    if(!rows.length&&every)return planBack()+`<section class="tile plan-main">${head}<div class="plan-void big"><p>${loc('这段时间没有交易。','No trades in this period.','這段時間沒有交易。')}</p><button class="btn" data-span-all>${loc('看全部时间','Show all time','看全部時間')}</button></div></section><div class="plan-pair">${ruleTile}</div>`;
     if(!rows.length){
       const few=loose.slice(0,6);
       return planBack()+`<section class="tile plan-main">${head}<div class="plan-void big"><p>${loose.length?loc('这条策略还没有交易。从下面挑几笔归进来，就能看到它的曲线和胜率。','No trades yet. File a few from below to see its curve and win rate.','這條策略還沒有交易。從下面挑幾筆歸進來，就能看到它的曲線和勝率。'):loc('这条策略还没有交易。记下第一笔后，这里会显示它的曲线和胜率。','No trades yet. Record the first one to see its curve and win rate.','這條策略還沒有交易。記下第一筆後，這裡會顯示它的曲線和勝率。')}</p></div></section>
         <div class="plan-pair">${few.length?`<section class="tile plan-quick"><div class="tile-head"><h2>${loc('待归类交易','Trades to file','待歸類交易')}</h2>${loose.length>few.length?`<button class="text-link" data-saction="assign" data-sid="${k}">${loc('批量选择','Select many','批次選擇')}${icon('ArrowRight')}</button>`:''}</div>
           ${few.map(tr=>`<div class="plan-file">${compactRow(tr)}<button class="btn" data-saction="file" data-sid="${k}" data-tid="${escapeHtml(tr.id)}">${loc('归入','File','歸入')}</button></div>`).join('')}</section>`:''}${ruleTile}</div>`;
     }
-    const parts=new Map();
-    for(const tr of closed){const key=TBClock.session(tr.entryDate)?.key||'outside';if(!parts.has(key))parts.set(key,[]);parts.get(key).push(tr)}
-    const order=['asia','london','before','newyork','after','break','weekend','outside'].filter(x=>parts.has(x)),peak=Math.max(1,...order.map(x=>Math.abs(totalOf(parts.get(x)))));
+    const spread=spreadTile(closed),kinds=['session','symbol','side','weekday','month'],sumR=one.scored?closed.reduce((n,tr)=>n+(computeR(tr)||0),0):null;
+    // Beside the rules, the list is about as long as they are.
+    const beside=spread?Math.min(6,3+Math.ceil(rules.reduce((m,r)=>m+1+r[1].length,0)/3)):6;
+    const last=`<section class="tile plan-last"><div class="tile-head"><h2>${loc('最近交易','Recent trades','最近交易')}</h2><button class="text-link" data-saction="history" data-sid="${k}">${loc('全部 ','All ','全部 ')}${countText(every)}${icon('ArrowRight')}</button></div>
+        <div>${rows.slice(-beside).reverse().map(compactRow).join('')}</div></section>`;
     return planBack()+`<section class="tile plan-main">${head}
-        ${n?`<div class="plan-net"><span>${loc('净盈亏','Net P&L','淨盈虧')}</span><strong class="${tone(a.total)}">${money(a.total)}</strong><small>${loc(`${n} 笔已平仓，${a.wins} 胜 ${a.losses} 负${a.breakeven?` ${a.breakeven} 平`:''}`,`${n} closed, ${a.wins} W ${a.losses} L`,`${n} 筆已平倉，${a.wins} 勝 ${a.losses} 負${a.breakeven?` ${a.breakeven} 平`:''}`)}${rows.length>n?loc(`，${rows.length-n} 笔持仓`,`, ${rows.length-n} open`,`，${rows.length-n} 筆持倉`):''}</small></div>
+        ${n?`<div class="plan-top"><div class="plan-net"><span>${loc('净盈亏','Net P&L','淨盈虧')}</span><strong class="${tone(a.total)}">${money(a.total)}</strong><small>${loc(`${n} 笔已平仓，${a.wins} 胜 ${a.losses} 负${a.breakeven?` ${a.breakeven} 平`:''}`,`${n} closed, ${a.wins} W ${a.losses} L`,`${n} 筆已平倉，${a.wins} 勝 ${a.losses} 負${a.breakeven?` ${a.breakeven} 平`:''}`)}${sumR!==null?loc(`，共 ${fmtRs(sumR)}`,`, ${fmtRs(sumR)}`,`，共 ${fmtRs(sumR)}`):''}${rows.length>n?loc(`，${rows.length-n} 笔持仓`,`, ${rows.length-n} open`,`，${rows.length-n} 筆持倉`):''}</small></div>${unitPick([one])}</div>
         <div class="plot" id="plan-chart" tabindex="0" role="group" aria-label="${loc('累计盈亏曲线，可用左右箭头查看','Equity curve','累計盈虧曲線，可用左右箭頭查看')}"></div>
-        <dl class="plan-figures">${figures.map(([name,v,c=''])=>`<div><dt>${name}</dt><dd class="${c}">${v}</dd></div>`).join('')}</dl>`:`<div class="plan-void big"><p>${loc('有持仓，还没有平仓的交易。','Open positions only. Nothing closed yet.','有持倉，還沒有平倉的交易。')}</p></div>`}</section>
-      <div class="plan-pair">${n?`<section class="tile plan-hours"><div class="tile-head"><h2>${loc('各时段表现','By session','各時段表現')}</h2></div>${order.map(x=>{
-          const list=parts.get(x),net=totalOf(list),wins=list.filter(tr=>computePnL(tr)>0).length;
-          return `<div data-session="${x}"><b>${TBClock.label(x,loc)}</b><strong class="${tone(net)}">${money(net)}</strong><i class="${tone(net)}"><u style="width:${(Math.abs(net)/peak*100).toFixed(1)}%"></u></i><small>${countText(list.length)} · ${loc('胜率','wins','勝率')} ${Math.round(wins/list.length*100)}%</small></div>`}).join('')}</section>`:''}${ruleTile}</div>
-      <section class="tile plan-last"><div class="tile-head"><h2>${loc('最近交易','Recent trades','最近交易')}</h2><button class="text-link" data-saction="history" data-sid="${k}">${loc('全部 ','All ','全部 ')}${countText(rows.length)}${icon('ArrowRight')}</button></div>
-        <div>${rows.slice(-6).reverse().map(compactRow).join('')}</div></section>`;
+        ${skipNote([one])}
+        <dl class="plan-figures">${figures.map(([name,v,c=''])=>`<div><dt>${name}</dt><dd class="${c}">${v}</dd></div>`).join('')}</dl>
+        ${n<20?`<div class="plan-sample"><i><u style="width:${n*5}%"></u></i><span>${loc(`目前 ${n} 笔，满 20 笔后这些数字才比较可靠`,`${n} of 20 trades. These figures settle with more trades`,`目前 ${n} 筆，滿 20 筆後這些數字才比較可靠`)}</span></div>`:''}`:`<div class="plan-void big"><p>${loc('有持仓，还没有平仓的交易。','Open positions only. Nothing closed yet.','有持倉，還沒有平倉的交易。')}</p></div>`}</section>
+      <div class="plan-pair">${n?`<section class="tile plan-hours"><div class="tile-head"><h2>${loc('表现拆分','Breakdown','表現拆分')}</h2>${splitPick('cut',kinds,planCut)}</div><div id="plan-split">${splitRows(closed)}</div></section>`:''}${spread||ruleTile}</div>
+      ${spread?`<div class="plan-pair">${ruleTile}${last}</div>`:last}`;
   }
   // Filing: tick trades, then press a strategy.
   function inboxPage(loose,book){
@@ -873,7 +1001,7 @@
   }
   function openPlan(id){
     const from=planAt;
-    planAt=id;planShown=40;
+    planAt=id||null;planShown=40;
     if(narrow()){
       if(!from){planScroll=scrollY;history.pushState({plan:true},'')}
       renderStrategies();scrollTo(0,0);
@@ -886,8 +1014,16 @@
   }
   function wirePlaybook(){
     addEventListener('popstate',()=>{if(currentView==='strategies')closePlan()});
-    $('plan-sort').onchange=renderStrategies;
+    $('plan-sort').onchange=$('plan-span').onchange=renderStrategies;
     const view=$('view-strategies');
+    // Pointing at a strategy anywhere on the page brings out its curve.
+    view.addEventListener('pointerover',e=>{
+      if(planAt||e.pointerType==='touch'||e.target.closest('#plan-chart'))return;
+      const row=e.target.closest('[data-row],[data-plan]');
+      $('plan-chart')?.focusLine?.(row?row.dataset.row||row.dataset.plan||null:null);
+    });
+    view.addEventListener('pointerleave',()=>$('plan-chart')?.focusLine?.(null));
+    const press=(btn,name)=>{for(const b of btn.parentElement.querySelectorAll(`[data-${name}]`))b.setAttribute('aria-pressed',b===btn)};
     view.addEventListener('change',e=>{
       if(!e.target.closest('.plan-pick'))return;
       if(e.target.checked)planPicked.add(e.target.value);else planPicked.delete(e.target.value);
@@ -899,7 +1035,22 @@
       const btn=e.target.closest('button');
       if(!btn||planBusy)return;
       const d=btn.dataset;
-      if(d.plan)return openPlan(d.plan);
+      if('plan' in d)return openPlan(d.plan);
+      if(d.unit){if(planUnit===d.unit)return;planUnit=d.unit;press(btn,'unit');$('plan-skip').outerHTML=skipNote([].concat(planChart));return drawPlanChart(true)}
+      if(d.cut){planCut=d.cut;press(btn,'cut');$('plan-split').innerHTML=splitRows(planChart.closed);return}
+      if(d.grid){
+        planGrid=d.grid;press(btn,'grid');
+        const now=btn.closest('.tile'),next=document.createElement('div');next.innerHTML=planHeat(planChart);
+        for(const part of ['h2','.heat-scroll'])now.querySelector(part).replaceWith(next.querySelector(part));
+        return;
+      }
+      if(d.show){
+        const on=btn.getAttribute('aria-pressed')!=='true';
+        for(const b of btn.parentElement.children)b.setAttribute('aria-pressed',on&&b===btn);
+        return $('plan-chart').focusLine?.(on?d.show:null);
+      }
+      if(d.by){$('plan-sort').value=d.by;return renderStrategies()}
+      if('spanAll' in d){$('plan-span').value='all';return renderStrategies()}
       if('planBack' in d)return history.state?.plan?history.back():closePlan();
       if('moreRows' in d){planShown+=80;return renderStrategies()}
       if('pickAll' in d){
@@ -1957,7 +2108,7 @@
     $('score-value').textContent=list.length?score.toFixed(0):'—';
     $('score-ring').style.strokeDasharray=(list.length?score:0)+' 100';
     const marks=$('radar').children;
-    if(marks.length!==rules.length)$('radar').innerHTML=rules.map(()=>'<div class="measure"><div><span></span><b></b></div><i></i></div>').join('');
+    if(marks.length!==rules.length)$('radar').innerHTML=rules.map(()=>'<div class="gauges"><div><span></span><b></b></div><i></i></div>').join('');
     rules.forEach(([label,v,rule],i)=>{
       const el=marks[i],[name,figure]=el.firstChild.children;
       el.className='measure'+(list.length&&v<40?' low':'');el.title=rule;
@@ -2314,14 +2465,14 @@
         if(entry.target.id==='performance')drawPerformance();
         else if(entry.target.id==='day-detail')drawDayCurve();
         else if(entry.target.id==='hour-chart')hoursSoon();
-        else if(entry.target.id==='plan-page'){if($('plan-chart')&&$('plan-chart').drawnSize!==$('plan-chart').clientWidth+'x'+$('plan-chart').clientHeight)drawPlanChart(false)}
+        else if(entry.target.id==='playbook'){if($('plan-chart')&&$('plan-chart').drawnSize!==$('plan-chart').clientWidth+'x'+$('plan-chart').clientHeight)drawPlanChart(false)}
         else renderStrategyCompareChart();
       }
     });
     resize.observe($('performance'));
     resize.observe($('strategy-compare-chart'));
     resize.observe($('hour-chart'));
-    resize.observe($('plan-page'));
+    resize.observe($('playbook'));
     resize.observe($('day-detail'));
   }
 
