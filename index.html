@@ -15,7 +15,7 @@
   try{theme=localStorage.getItem('tradebook_theme')||'';seen=localStorage.getItem('tradebook_device')}catch(e){}
   if(seen==='in'||(seen===null&&theme))d.classList.add('returning');
   if(theme==='dark'){d.dataset.theme=theme;document.querySelector('meta[name=theme-color]').content='#000000'}
-  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=1bca5661']){
+  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))for(const f of ['inter.woff2?v=7607354f','heiti.woff2?v=36109bb2']){
     const l=document.createElement('link');
     Object.assign(l,{rel:'preload',as:'font',type:'font/woff2',crossOrigin:'',href:f});document.head.append(l);
   }
@@ -23,14 +23,14 @@
 </script>
 <link rel="stylesheet" href="base.css?v=c14e60e0">
 <link rel="stylesheet" href="journal.css?v=9374da99">
-<link rel="stylesheet" href="ticket.css?v=1a1949aa">
+<link rel="stylesheet" href="ticket.css?v=31727280">
 <link rel="stylesheet" href="link.css?v=76212898">
 <link rel="stylesheet" href="sheets.css?v=43f9faf6">
-<link rel="stylesheet" href="skin.css?v=a90a67b2">
-<script defer src="session-clock.js?v=e652983c"></script>
+<link rel="stylesheet" href="skin.css?v=08efe49a">
+<script defer src="session-clock.js?v=52e36a90"></script>
 <script defer src="marks.js?v=b8d2d766"></script>
 <script defer src="plot.js?v=99791cec"></script>
-<script defer src="dial.js?v=285e3199"></script>
+<script defer src="dial.js?v=ef8a6bbb"></script>
 <script defer src="vendor/fflate.min.js?v=f1207c7b"></script>
 <script defer src="vault.js?v=e3dbf042"></script>
 <script defer src="brokers.js?v=8289b8e7"></script>
@@ -38,7 +38,7 @@
 <script defer src="motion.js?v=0eb81f63"></script>
 <script defer src="link.js?v=b7fd8a87"></script>
 <script defer src="inbox.js?v=730415e4"></script>
-<script defer src="app.js?v=18a4b1ea"></script>
+<script defer src="app.js?v=870628b7"></script>
 <link rel="preload" as="script" fetchpriority="low" id="sdk" href="vendor/firebase-app-auth-firestore.js?v=4802b4fd">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
@@ -72,7 +72,7 @@
 <symbol id="ic-Upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
 <symbol id="ic-Download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
 <symbol id="ic-RefreshCcw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
-<symbol id="ic-ClipboardPaste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 14h10M16 4h2a2 2 0 0 1 2 2v1.344M17 18l4-4-4-4M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol><symbol id="ic-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="ic-Image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol><symbol id="ic-ClipboardPaste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 14h10M16 4h2a2 2 0 0 1 2 2v1.344M17 18l4-4-4-4M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol><symbol id="ic-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
 <symbol id="ic-FlaskConical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
 <symbol id="ic-LogOut" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
 <symbol id="ic-Globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
@@ -191,7 +191,6 @@
         <div><h2 data-label="从第一笔交易开始|Start your journal|從第一筆交易開始"></h2>
           <p data-label="导入 ATAS、Rithmic 或 Tradovate 成交报表，也可以恢复已有备份。|Import an ATAS, Rithmic or Tradovate statement, or restore a backup.|匯入 ATAS、Rithmic 或 Tradovate 成交報表，也可以還原已有備份。"></p></div>
         <button class="btn" data-task="import"><svg class="ico" aria-hidden="true"><use href="#ic-FileUp"/></svg><span data-label="导入与恢复|Import & restore|匯入與還原"></span></button>
-        <button class="btn" id="demo-link"><svg class="ico" aria-hidden="true"><use href="#ic-ChartCandlestick"/></svg><span data-label="查看演示|View demo|檢視演示"></span></button>
       </section>
       <section class="widgets">
         <div class="tile hero">
@@ -210,16 +209,13 @@
           <div class="plot" id="performance" tabindex="0" role="group" aria-label="盈亏图，可用左右箭头查看数据"></div>
         </div>
         <div class="tile clock-tile">
-          <div class="tile-head"><h2 data-label="周度净盈亏|Weekly net P&L|週度淨盈虧"></h2><label class="zone-pick"><span id="dial-zone-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg><select id="dial-zone" aria-label="表盘时区"></select></label></div>
-          <div class="week-bar">
-            <div><strong id="week-total"></strong><small id="week-note"></small></div>
-            <div class="month-step">
+          <div class="tile-head"><h2 data-label="周度净盈亏|Weekly net P&L|週度淨盈虧"></h2>
+            <div class="week-step">
               <button class="plain" data-week="-1" aria-label="上一周"><svg class="ico" aria-hidden="true"><use href="#ic-ChevronLeft"/></svg></button>
               <button class="plain" id="week-label" data-week="0" title="回到最近一周"></button>
               <button class="plain" data-week="1" aria-label="下一周"><svg class="ico" aria-hidden="true"><use href="#ic-ChevronRight"/></svg></button>
             </div>
-          </div>
-          <div id="week-days"></div>
+            <label class="zone-pick"><span id="dial-zone-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg><select id="dial-zone" aria-label="表盘时区"></select></label></div>
           <figure class="dial" id="dial" tabindex="0" role="group" aria-label="本周各小时盈亏表盘，可用左右箭头查看每小时数据"></figure>
           <div id="market-hours"></div>
           <p id="market-note"></p>
@@ -278,6 +274,7 @@
         <div class="panel-body">
           <div class="filters">
             <input type="text" class="filter-input" id="filter-search" data-i18n-ph="filter.search" placeholder="Search symbol / notes..." />
+            <div class="filter-pills">
             <select class="filter-select" id="filter-side">
               <option value="" data-i18n="filter.allSides">All Sides</option>
               <option value="LONG" data-label="做多|Long|做多">Long</option>
@@ -306,6 +303,7 @@
               <option value="r-asc" data-label="R 值从低到高|R Multiple (Low→High)|R 值從低到高">R Multiple (Low→High)</option>
             </select>
             <button class="btn btn-sm ghost" id="btn-reset-filter" data-i18n="btn.reset">Reset</button>
+            </div>
           </div>
         </div>
       </div>
@@ -360,13 +358,9 @@
             <div class="calendar-grid" id="calendar-grid"></div>
           </div>
         </div>
-        <div class="panel">
-          <div class="week-summary">
-            <div class="week-summary-title"><span data-label="月度汇总|Monthly Summary|月度彙總">Monthly Summary</span></div>
-            <div id="month-summary"></div>
-            <div class="week-summary-title" style="margin-top:16px;"><span data-label="每周表现|Weekly Breakdown|每週表現">Weekly Breakdown</span></div>
-            <div id="week-list"></div>
-          </div>
+        <div class="cal-side">
+          <div class="panel cal-total"><div class="week-summary"><div class="week-summary-title" data-label="月度汇总|Month|月度彙總"></div><div id="month-summary"></div></div></div>
+          <div class="panel cal-weeks"><div class="week-summary"><div class="week-summary-title" data-label="每周表现|By week|每週表現"></div><div id="week-list"></div></div></div>
         </div>
       </div>
     </section>
@@ -448,19 +442,26 @@
 
     <!-- ========== Strategies View ========== -->
     <section class="view" id="view-strategies">
-      <div class="page-header">
-        <div>
-          <h1 class="page-title" data-i18n="page.strategies.title">Strategy Manager</h1>
-          <div class="page-subtitle" data-i18n="page.strategies.sub">Document, track and optimize your trading strategies</div>
-        </div>
-        <div class="page-actions">
-          <button class="btn primary" id="btn-add-strategy">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span data-i18n="btn.newStrategy">New Strategy</span>
-          </button>
+      <div class="topbar">
+        <h1 class="page-title" data-i18n="page.strategies.title">策略管理</h1>
+        <div class="topbar-actions">
+          <button class="btn primary" id="btn-add-strategy"><svg class="ico" aria-hidden="true"><use href="#ic-Plus"/></svg><span data-i18n="btn.newStrategy">新建策略</span></button>
         </div>
       </div>
-      <div id="strategies-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-top:20px;"></div>
+      <div class="playbook" id="playbook">
+        <section class="tile plan-rank">
+          <div class="tile-head"><h2 data-label="策略排行|Ranking|策略排行"></h2>
+            <label class="zone-pick"><span id="plan-sort-name"></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronDown"/></svg>
+              <select id="plan-sort" aria-label="排序方式">
+                <option value="net" data-label="净盈亏|Net P&amp;L|淨盈虧"></option><option value="rate" data-label="胜率|Win rate|勝率"></option>
+                <option value="factor" data-label="盈利因子|Profit factor|盈利因子"></option><option value="count" data-label="交易笔数|Trades|交易筆數"></option>
+              </select></label>
+          </div>
+          <div id="plan-list"></div>
+        </section>
+        <div id="plan-page"></div>
+      </div>
+      <div id="strategies-empty" class="tile" hidden></div>
     </section>
 
     <!-- ========== Learning View ========== -->
@@ -677,6 +678,8 @@
       <form id="trade-form" onsubmit="return false;" autocomplete="off">
 
 
+        <div class="ticket">
+        <div class="ticket-order">
         <div class="ticket-grid">
           <div class="form-group full">
             <div class="ticker">
@@ -756,34 +759,37 @@
           </label>
         </div>
         <details id="ticket-clock"></details>
-        <details id="review-fields">
-          <summary data-label="复盘 · 情绪、笔记与截图|Review · mood, notes &amp; screenshots|覆盤 · 情緒、筆記與截圖"></summary>
-          <div class="form-grid">
-            <label class="form-group full">
-              <span class="form-label" data-label="交易情绪|Mood|交易情緒"></span>
-              <select class="form-select" id="f-mood">
-                <option value="3" data-label="平静|😐 Neutral (3)|平靜">😐 Neutral (3)</option>
-                <option value="5" data-label="兴奋|🤑 Excited (5)|興奮">🤑 Excited (5)</option>
-                <option value="4" data-label="积极|😊 Positive (4)|積極">😊 Positive (4)</option>
-                <option value="2" data-label="焦虑|😟 Anxious (2)|焦慮">😟 Anxious (2)</option>
-                <option value="1" data-label="恐慌|😰 Panic (1)|恐慌">😰 Panic (1)</option>
-              </select>
-            </label>
-            <div class="form-group full">
-                            <textarea class="form-textarea" id="f-notes" data-placeholder="记录入场依据、执行情况和复盘要点…&#10;截图按 Ctrl+V 直接贴在这里|Notes, market context, post-trade review…&#10;Press Ctrl+V to paste a screenshot here|記錄入場依據、執行情況和覆盤要點…&#10;截圖按 Ctrl+V 直接貼在這裡" maxlength="2000"></textarea>
+        </div>
+        <section class="ticket-review" id="review-fields">
+          <div class="form-group">
+            <span class="form-label"><span data-label="截图|Screenshots|截圖"></span><small id="shot-count"></small></span>
+            <div class="shot-box" id="shot-box">
               <div id="image-previews"></div>
               <div class="shot-tools">
-                <button type="button" class="btn ghost btn-sm" id="btn-paste-image" hidden><svg class="ico" aria-hidden="true"><use href="#ic-ClipboardPaste"/></svg><span data-label="粘贴截图|Paste screenshot|貼上截圖"></span></button>
-                <button type="button" class="btn ghost btn-sm" id="btn-upload-image">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span data-label="添加截图|Upload Screenshot|添加截圖">
-                  Upload Screenshot
-                </span></button>
-                <small data-label="最多 3 张|Up to 3|最多 3 張"></small>
-                <input type="file" id="f-images" accept="image/*" multiple style="display:none;" />
+                <button type="button" class="btn btn-sm" id="btn-paste-image" hidden><svg class="ico" aria-hidden="true"><use href="#ic-ClipboardPaste"/></svg><span data-label="粘贴截图|Paste|貼上截圖"></span></button>
+                <button type="button" class="btn btn-sm" id="btn-upload-image"><svg class="ico" aria-hidden="true"><use href="#ic-Image"/></svg><span data-label="选择图片|Choose|選擇圖片"></span></button>
               </div>
+              <p class="shot-hint" data-label="截图后按 Ctrl+V，或把图片拖到这里|Press Ctrl+V after a screenshot, or drop a picture here|截圖後按 Ctrl+V，或把圖片拖到這裡"></p>
+              <input type="file" id="f-images" accept="image/*" multiple hidden>
             </div>
           </div>
-        </details>
+          <label class="form-group grow">
+            <span class="form-label" data-label="复盘笔记|Notes|覆盤筆記"></span>
+            <textarea class="form-textarea" id="f-notes" data-placeholder="记录入场依据、执行情况和复盘要点…|Why you entered, how it went, what to improve…|記錄入場依據、執行情況和覆盤要點…" maxlength="2000"></textarea>
+          </label>
+          <div class="form-group">
+            <span class="form-label" data-label="交易情绪|Mood|交易情緒"></span>
+            <div class="segment" id="seg-mood">
+              <button type="button" data-value="1" data-label="恐慌|Panic|恐慌"></button>
+              <button type="button" data-value="2" data-label="焦虑|Anxious|焦慮"></button>
+              <button type="button" data-value="3" class="active" data-label="平静|Calm|平靜"></button>
+              <button type="button" data-value="4" data-label="积极|Positive|積極"></button>
+              <button type="button" data-value="5" data-label="兴奋|Excited|興奮"></button>
+            </div>
+            <input type="hidden" id="f-mood" value="3">
+          </div>
+        </section>
+        </div>
         <div class="form-error" id="form-error"></div>
       </form>
     </div>
@@ -805,7 +811,7 @@
     </div>
     <div class="modal-body" id="detail-body"></div>
     <div class="modal-footer">
-      <button class="btn primary" id="detail-edit" data-label="编辑交易|Edit trade|編輯交易"></button><button class="btn ghost" id="detail-close-btn" data-label="关闭|Close|關閉">Close</button>
+      <button class="btn" id="detail-delete" aria-label="删除交易"><svg class="ico" aria-hidden="true"><use href="#ic-Trash2"/></svg></button><button class="btn primary" id="detail-edit" data-label="编辑交易|Edit trade|編輯交易"></button><button class="btn ghost" id="detail-close-btn" data-label="关闭|Close|關閉">Close</button>
     </div>
   </div>
 </div>
@@ -834,66 +840,38 @@
 
 <!-- ========== Strategy Modal ========== -->
 <div class="modal-backdrop" id="strategy-modal">
-  <div class="modal" style="max-width:620px;">
+  <div class="modal" role="dialog" aria-modal="true">
     <div class="modal-header">
       <div class="modal-title" id="strategy-modal-title"><span data-label="新建策略|New Strategy|新建策略">New Strategy</span></div>
-      <button class="modal-close" id="strategy-modal-close">×</button>
+      <button class="icon-btn" id="strategy-modal-close" aria-label="关闭"><svg class="ico" aria-hidden="true"><use href="#ic-X"/></svg></button>
     </div>
     <div class="modal-body">
-      <div class="form-group">
-        <label class="form-label"><span data-label="策略名称|Strategy Name|策略名稱">Strategy Name </span><span style="color:var(--red)">*</span></label>
-        <input type="text" class="form-input" id="s-name" data-placeholder="例如，突破回踩|e.g. Breakout Pullback|例如，突破回踩" maxlength="64" />
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label"><span data-label="标记颜色|Color Tag|標記顏色">Color Tag</span></label>
-          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
-            <div class="color-dot" data-color="#d28e05" style="background:#d28e05;"></div>
-            <div class="color-dot" data-color="#338ced" style="background:#338ced;"></div>
-            <div class="color-dot" data-color="#e76624" style="background:#e76624;"></div>
-            <div class="color-dot" data-color="#00a888" style="background:#00a888;"></div>
-            <div class="color-dot" data-color="#9887ef" style="background:#9887ef;"></div>
-            <div class="color-dot" data-color="#0aac23" style="background:#0aac23;"></div>
-            <div class="color-dot" data-color="#e24d8b" style="background:#e24d8b;"></div>
-            <div class="color-dot" data-color="#8a9a92" style="background:#8a9a92;"></div>
+      <div class="ticket plan-form">
+        <div class="plan-side">
+          <label class="form-group"><span class="form-label" data-label="策略名称|Name|策略名稱"></span>
+            <input type="text" class="form-input" id="s-name" data-placeholder="例如，伦敦回踩 0.5|e.g. London 0.5 pullback|例如，倫敦回踩 0.5" maxlength="64"></label>
+          <div class="form-group"><span class="form-label" data-label="标记颜色|Colour|標記顏色"></span>
+            <div class="color-dots"><button type="button" class="color-dot" data-color="#d28e05" style="--c:#d28e05" aria-label="琥珀"></button><button type="button" class="color-dot" data-color="#338ced" style="--c:#338ced" aria-label="蓝"></button><button type="button" class="color-dot" data-color="#e76624" style="--c:#e76624" aria-label="橙"></button><button type="button" class="color-dot" data-color="#00a888" style="--c:#00a888" aria-label="青"></button><button type="button" class="color-dot" data-color="#9887ef" style="--c:#9887ef" aria-label="紫"></button><button type="button" class="color-dot" data-color="#0aac23" style="--c:#0aac23" aria-label="绿"></button><button type="button" class="color-dot" data-color="#e24d8b" style="--c:#e24d8b" aria-label="粉"></button><button type="button" class="color-dot" data-color="#8a9a92" style="--c:#8a9a92" aria-label="灰"></button></div><input type="hidden" id="s-color" value="#d28e05"></div>
+          <div class="plan-trio">
+            <label class="form-group"><span class="form-label" data-label="市场环境|Market|市場環境"></span>
+              <select class="form-select" id="s-market">
+                <option value="any" data-label="不限|Any|不限"></option><option value="trending" data-label="趋势|Trending|趨勢"></option>
+                <option value="ranging" data-label="震荡|Ranging|震盪"></option><option value="volatile" data-label="高波动|Volatile|高波動"></option>
+              </select></label>
+            <label class="form-group"><span class="form-label" data-label="单笔风险 %|Risk %|單筆風險 %"></span><input type="number" inputmode="decimal" class="form-input" id="s-risk" placeholder="1" step="0.1" min="0" max="100"></label>
+            <label class="form-group"><span class="form-label" data-label="最低盈亏比|Min R:R|最低盈虧比"></span><input type="number" inputmode="decimal" class="form-input" id="s-rr" placeholder="2" step="0.1" min="0"></label>
           </div>
-          <input type="hidden" id="s-color" value="#d28e05" />
+          <label class="form-group grow"><span class="form-label" data-label="策略描述|Overview|策略描述"></span>
+            <textarea class="form-textarea" id="s-description" rows="3" data-placeholder="一两句话说清这套打法|The idea in a sentence or two|一兩句話說清這套打法"></textarea></label>
         </div>
-        <div class="form-group">
-          <label class="form-label"><span data-label="市场环境|Market Type|市場環境">Market Type</span></label>
-          <select class="form-select" id="s-market">
-            <option value="any" data-label="全部|Any|全部">Any</option>
-            <option value="trending" data-label="趋势|Trending|趨勢">Trending</option>
-            <option value="ranging" data-label="震荡|Ranging|震盪">Ranging</option>
-            <option value="volatile" data-label="高波动|Volatile|高波動">Volatile</option>
-          </select>
+        <div class="plan-side">
+          <label class="form-group grow"><span class="form-label" data-label="入场条件 · 每行一条|Entry · one rule per line|進場條件 · 每行一條"></span>
+            <textarea class="form-textarea" id="s-entry" rows="4" data-placeholder="伦敦开盘后第一次回踩&#10;出现反转信号再进|First pullback after the London open&#10;Wait for a reversal signal|倫敦開盤後第一次回踩&#10;出現反轉訊號再進"></textarea></label>
+          <label class="form-group grow"><span class="form-label" data-label="离场条件 · 每行一条|Exit · one rule per line|離場條件 · 每行一條"></span>
+            <textarea class="form-textarea" id="s-exit" rows="4" data-placeholder="止损放在区间另一侧&#10;到 2R 平一半|Stop beyond the range&#10;Take half at 2R|止損放在區間另一側&#10;到 2R 平一半"></textarea></label>
+          <label class="form-group"><span class="form-label" data-label="复盘与改进|Lessons|覆盤與改進"></span>
+            <textarea class="form-textarea" id="s-notes" rows="2" data-placeholder="有什么发现，下次要避免什么|What you learned, what to avoid|有什麼發現，下次要避免什麼"></textarea></label>
         </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label"><span data-label="策略描述|Description|策略描述">Description</span></label>
-        <textarea class="form-input" id="s-description" rows="2" data-placeholder="简述你的策略…|Brief overview of the strategy...|簡述你的策略…" style="resize:vertical;min-height:60px;font-family:inherit;"></textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label"><span data-label="入场条件|Entry Rules|入場條件">Entry Rules</span></label>
-        <textarea class="form-input" id="s-entry" rows="3" data-placeholder="列出入场条件、指标和确认信号…|Setup requirements, indicators, confirmations...|列出入場條件、指標和確認信號…" style="resize:vertical;min-height:80px;font-family:inherit;"></textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label"><span data-label="离场条件|Exit Rules|離場條件">Exit Rules</span></label>
-        <textarea class="form-input" id="s-exit" rows="3" data-placeholder="记录止损、止盈与移动止损规则…|Stop-loss, take-profit, trailing stop rules...|記錄止損、止盈與移動止損規則…" style="resize:vertical;min-height:80px;font-family:inherit;"></textarea>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label"><span data-label="单笔风险 (%)|Risk per Trade (%)|單筆風險 (%)">Risk per Trade (%)</span></label>
-          <input type="number" class="form-input" id="s-risk" placeholder="1.0" step="0.1" min="0" max="100" />
-        </div>
-        <div class="form-group">
-          <label class="form-label"><span data-label="最低盈亏比|Min R:R Ratio|最低盈虧比">Min R:R Ratio</span></label>
-          <input type="number" class="form-input" id="s-rr" placeholder="2.0" step="0.1" min="0" />
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label"><span data-label="复盘与改进|Notes / Lessons Learned|覆盤與改進">Notes / Lessons Learned</span></label>
-        <textarea class="form-input" id="s-notes" rows="2" data-placeholder="有哪些发现，下次要避免什么？|Key observations, mistakes to avoid...|有哪些發現，下次要避免什麼？" style="resize:vertical;min-height:60px;font-family:inherit;"></textarea>
       </div>
     </div>
     <div class="modal-footer">
@@ -999,7 +977,6 @@
     </div>
     <button id="btn-import"><svg class="ico" aria-hidden="true"><use href="#ic-Upload"/></svg><span data-label="导入与恢复|Import & restore|匯入與還原"></span></button>
     <button id="btn-export"><svg class="ico" aria-hidden="true"><use href="#ic-Download"/></svg><span data-label="完整备份 · 含截图|Back up with screenshots|完整備份 · 含截圖"></span></button>
-    <button id="btn-sample"><svg class="ico" aria-hidden="true"><use href="#ic-FlaskConical"/></svg><span data-label="打开独立演示账户|Open demo account|開啟獨立演示帳戶"></span></button>
     <button id="btn-wipe" data-pop="wipe"><svg class="ico" aria-hidden="true"><use href="#ic-Trash2"/></svg><span data-label="清除数据|Erase data|清除資料"></span></button>
     <button data-task="signout"><svg class="ico" aria-hidden="true"><use href="#ic-LogOut"/></svg><span data-label="退出账户|Sign out|登出帳戶"></span></button>
   </div>

@@ -1,9 +1,9 @@
 /* Shared Beijing session disclosure and C ticket */
 .tb-clock {font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-1);margin-top:14px;border-top:1px solid var(--rim)}
-.tb-clock>summary,#review-fields>summary{
+.tb-clock>summary{
  display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;min-height:49px;padding:10px 0;font-size:13px;color:var(--text-1)
 }
-.tb-clock>summary::-webkit-details-marker,#review-fields>summary::-webkit-details-marker{display:none}
+.tb-clock>summary::-webkit-details-marker{display:none}
 .tb-clock>summary:after{display:none}
 .tb-clock>summary>span{flex:1}
 .tb-clock time {margin-left:4px;white-space:nowrap;color:var(--text-0);font-weight:550}
@@ -47,9 +47,6 @@
 .totals>div{text-align:center;font-size:12px;color:var(--text-1)}
 .totals>div+div{border-left:1px solid var(--rim)}
 .totals strong{display:block;margin-top:4px;font-size:clamp(15px,4.4vw,18px);letter-spacing:-.45px;overflow-wrap:anywhere;line-height:1.25;font-variant-numeric:tabular-nums}
-#review-fields{border-top:1px solid var(--rim)}
-#review-fields>summary:after{content:"＋";margin-left:auto;font-size:17px;color:var(--accent)}
-#review-fields[open]>summary:after{content:"−"}
 #trade-modal .modal-footer .primary{flex:2}
 #trade-modal .modal-footer .ghost{flex:1}
 #trade-form .form-error.show{margin:6px 0 12px}
