@@ -213,6 +213,8 @@
   }
 
   const formats = new Map();
+  // Average prices of scaled positions carry endless decimals. Only the display is shortened.
+  const tidy=v=>{const n=Number(v);return Math.abs(n)>=1&&(String(n).split('.')[1]||'').length>6?+n.toFixed(Math.abs(n)>=10?2:5):n};
   function figures(least, most = least) {
     const key = least * 100 + most;
     if (!formats.has(key)) formats.set(key, new Intl.NumberFormat('en-US', { minimumFractionDigits: least, maximumFractionDigits: most }));
@@ -1102,7 +1104,7 @@
         const net=computePnL(t),id=escapeHtml(t.id);
         const content=`${symbolIcon(t.symbol,29)}<span><b>${escapeHtml(t.contract||t.symbol)} · ${sideText(t)} × ${escapeHtml(t.qty)}</b>
          <small>${fmtDate(when(t))} ${escapeHtml(t.account||'')}</small>
-         <small>${escapeHtml(t.entry)} → ${isClosed(t)?escapeHtml(t.exit):'—'} ${assign&&t.strategy?' · '+escapeHtml(t.strategy):''}</small></span>
+         <small>${tidy(t.entry)} → ${isClosed(t)?tidy(t.exit):'—'} ${assign&&t.strategy?' · '+escapeHtml(t.strategy):''}</small></span>
          <span class="plan-pnl"><b class="${tone(net)}">${net===null?loc('持仓中','Open'):money(net)}</b><small>${computeR(t)===null?'—':fmtR(computeR(t))}</small></span>`;
         return assign?`<label><input type="checkbox" value="${id}" ${selected.has(t.id)?'checked':''}>${content}</label>`:`<button data-trade="${id}">${content}${icon('ChevronRight')}</button>`;
       }).join('')||`<p>${loc('没有匹配的交易','No matching trades')}</p>`;
@@ -2583,9 +2585,9 @@
         </td>
         <td><span class="side-badge ${t.side === 'LONG' ? 'long' : 'short'}">${sideText(t)}</span></td>
         <td class="mono">${fmtNum(Number(t.qty), qtyDec)}</td>
-        <td class="mono">${figures(priceDec,10).format(Number(t.entry))}</td>
+        <td class="mono">${figures(priceDec,10).format(tidy(t.entry))}</td>
         <td class="mono" style="color:var(--text-2);">${t.stop ? figures(priceDec,10).format(Number(t.stop)) : '—'}</td>
-        <td class="mono">${open ? '<span style="color:var(--text-3);">—</span>' : figures(priceDec,10).format(Number(t.exit))}</td>
+        <td class="mono">${open ? '<span style="color:var(--text-3);">—</span>' : figures(priceDec,10).format(tidy(t.exit))}</td>
         <td>${r !== null ? `<span class="r-badge ${r >= 0 ? 'pos' : 'neg'}">${fmtR(r)}</span>` : '<span style="color:var(--text-3);">—</span>'}</td>
         <td class="pnl ${pnl === null ? '' : (pnl >= 0 ? 'pos' : 'neg')}">${pnl === null ? '<span class="pill-open">' + loc('持仓中','Open','持倉中') + '</span>' : fmtMoney(pnl, true)}</td>
         <td>
@@ -3293,7 +3295,7 @@
     const tr=trades.find(row=>String(row.id)===String(id));
     if(!tr)return;
     const pnl=computePnL(tr), r=computeR(tr), risk=computeRisk(tr), pips=computePips(tr);
-    const num=n=>Number(n)>0?Number(n).toLocaleString('en-US',{maximumFractionDigits:10}):'—';
+    const num=n=>Number(n)>0?tidy(n).toLocaleString('en-US',{maximumFractionDigits:10}):'—';
 
     const asset={stock:loc('股票','Stock'),futures:loc('期货','Futures','期貨'),forex:loc('外汇','Forex','外匯'),crypto:loc('加密货币','Crypto','加密貨幣')};
     const mood=['',loc('恐慌','Panic'),loc('焦虑','Anxious','焦慮'),loc('平静','Neutral','平靜'),loc('积极','Positive','積極'),loc('兴奋','Excited','興奮')];
@@ -3434,7 +3436,7 @@
         const rows=$('preview-rows');
         rows.innerHTML=fresh.map(t=>`<div><span><b>${escapeHtml(t.contract||t.symbol)} · ${t.side==='LONG'?'多':'空'} × ${escapeHtml(t.qty)}</b>
           <small>${escapeHtml(t.account||'')} ${escapeHtml(fmtDate(t.entryDate))}</small></span>
-          <span>${escapeHtml(t.entry)} → ${escapeHtml(t.exit||'—')}</span>
+          <span>${tidy(t.entry)} → ${t.exit?tidy(t.exit):'—'}</span>
           <b class="${!isClosed(t)?'neutral':computePnL(t)>=0?'gain':'drop'}">${isClosed(t)?fmtMoney(computePnL(t),true):'持仓中'}</b></div>`).join('');
         rows.hidden=!fresh.length;
         $('preview-note').textContent=b?(replace?'恢复将替换当前 '+trades.length+' 笔交易'+(b.strategies?'和策略':'，保留现有策略')+'。请先保存恢复前的备份。':'保留原图、时间和交易编号。'):

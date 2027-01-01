@@ -44,9 +44,9 @@
   }
   async function normalize(data,specs,fee){
     const {mode,account,rows,voided,pending}=data;
-    valid(['demo','live','nt'].includes(mode)&&account.id&&account.name&&Array.isArray(rows)&&Array.isArray(voided)&&
+    valid(['demo','live','nt','atas'].includes(mode)&&account.id&&account.name&&Array.isArray(rows)&&Array.isArray(voided)&&
       Number.isSafeInteger(pending)&&pending>=0&&Number.isFinite(fee)&&fee>=0&&fee<=1000);
-    const key=async (pair,contract)=>'tv-'+await TBVault.sha(JSON.stringify([mode,account.id,mode==='nt'?contract:'',pair]));
+    const key=async (pair,contract)=>'tv-'+await TBVault.sha(JSON.stringify([mode,account.id,mode==='nt'||mode==='atas'?contract:'',pair]));
     const journal=[],seen=new Set();
     for(const f of rows){
       const product=/^([A-Z0-9]+)([FGHJKMNQUVXZ])([0-9]{1,4})$/.exec(f.contract);
@@ -55,10 +55,10 @@
       valid(f.pair&&nat(f.qty)&&positive(f.entry)&&positive(f.exit)&&['LONG','SHORT'].includes(f.side)&&Date.parse(f.entryDate)<=Date.parse(f.exitDate));
       const id=await key(f.pair,f.contract);
       valid(!seen.has(id),'平台配对编号冲突，请核对。');seen.add(id);
-      journal.push({id,source:'Tradovate '+mode,account:account.name,brokerAccount:account.id,brokerMode:mode,
+      journal.push({id,source:mode==='atas'?'ATAS':'Tradovate '+mode,account:account.name,brokerAccount:account.id,brokerMode:mode,
         contract:f.contract,symbol,asset:'futures',entryDate:new Date(f.entryDate).toISOString(),exitDate:new Date(f.exitDate).toISOString(),
         qty:f.qty,entry:f.entry,exit:f.exit,side:f.side,sourceIds:f.sourceIds,
-        fee:+(f.cost>0?f.cost:fee*f.qty).toFixed(8),stop:null,tp:null,strategy:'',notes:'',mood:3,images:[]});
+        fee:+(f.cost>0?f.cost:fee*f.qty).toFixed(8),stop:f.stop??null,tp:null,strategy:'',notes:'',mood:3,images:[]});
     }
     TBVault.verify(journal,[]);
     return {rows:journal,voided:new Set(await Promise.all(voided.map(v=>key(v)))),pending};
@@ -101,20 +101,21 @@
 
   // Decides which part of the dialog is visible. Both connection types report here.
   root.TBPanel=(()=>{
-    const state={auto:false,pair:false,web:'none',firm:'',adding:false,oauth:false},lights={};
+    const state={auto:false,pair:false,web:'none',firm:'',plat:'',adding:false,oauth:false},lights={};
     function draw(){
-      const linked=state.auto||state.web==='active',picking=!state.pair&&!['wait','choose'].includes(state.web)&&!state.firm&&(!linked||state.adding);
-      $('auto').hidden=!(state.auto||state.pair)||['wait','choose'].includes(state.web)||picking||!!state.firm;
-      $('pick').hidden=!picking;
+      const linked=state.auto||state.web==='active',picking=!state.pair&&!['wait','choose'].includes(state.web)&&!state.firm&&!state.plat&&(!linked||state.adding);
+      $('auto').hidden=!(state.auto||state.pair)||['wait','choose'].includes(state.web)||picking||!!state.firm||(!!state.plat&&!state.pair);
+      $('start').hidden=!picking;
+      $('atas').hidden=state.plat!=='atas'||state.pair;$('pick').hidden=state.plat!=='tradovate'||!!state.firm||state.pair||['wait','choose'].includes(state.web);
       $('firm').hidden=!state.firm||['wait','choose'].includes(state.web)||state.pair;
       $('web-wait').hidden=state.web!=='wait';$('web-choose').hidden=state.web!=='choose';
-      $('web-active').hidden=state.web!=='active'||picking||!!state.firm||state.pair;
-      $('add-account').hidden=!linked||picking||!!state.firm||state.pair||['wait','choose'].includes(state.web);
-      $('pick-back').hidden=!linked;
+      $('web-active').hidden=state.web!=='active'||picking||!!state.firm||!!state.plat||state.pair;
+      $('add-account').hidden=!linked||picking||!!state.firm||!!state.plat||state.pair||['wait','choose'].includes(state.web);
+      $('start-back').hidden=!linked;
       $('link-old').hidden=!picking;
       $('firm-name').textContent=state.firm;
       $('firm-web').hidden=!state.oauth;$('firm-plugin').open=!state.oauth;$('firm-pending').hidden=state.oauth;
-      $('link-head').textContent=picking?'连接账户':'成交同步';
+      $('link-head').textContent=picking||state.plat?'连接账户':'成交同步';
     }
     return {state,set(next){Object.assign(state,next);draw()},
       light(kind,on){lights[kind]=on;$('sync-state').hidden=!Object.values(lights).some(Boolean)}};
@@ -163,9 +164,11 @@
     }
     $('pick-search').oninput=firms;firms();
     $('pick-other').onclick=()=>panel.set({firm:'Tradovate 账户'});
-    $('pick-back').onclick=()=>panel.set({adding:false});
+    for(const b of box.querySelectorAll('[data-plat]'))b.onclick=()=>{say();panel.set({plat:b.dataset.plat})};
+    for(const b of box.querySelectorAll('[data-plat-back]'))b.onclick=()=>{say();panel.set({plat:''})};
+    $('start-back').onclick=()=>panel.set({adding:false});
     $('firm-back').onclick=()=>{say();panel.set({firm:''})};
-    $('add-account').onclick=()=>panel.set({adding:true,firm:''});
+    $('add-account').onclick=()=>panel.set({adding:true,firm:'',plat:''});
     // ---- web sign-in
     function stopWaiting(){clearInterval(ticker);try{popup?.close()}catch{}popup=null;panel.set({web:active?'active':'none'})}
     async function arrived(result){
@@ -221,7 +224,7 @@
     function connected(d){
       active={accounts:d.accounts,fee:d.fee};
       $('web-names').replaceChildren(...d.accounts.map(a=>el('span',a.name,'auto-chip')));
-      panel.set({web:'active',firm:'',adding:false});
+      panel.set({web:'active',firm:'',plat:'',adding:false});
     }
     async function sync(){
       clearTimeout(timer);
@@ -259,7 +262,7 @@
     // ---- start
     $('link-close').onclick=()=>box.close();
     $('btn-sync').onclick=()=>{if(!box.open)box.showModal()};
-    if(target==='tradovate'||target==='ninjatrader'){
+    if(['tradovate','ninjatrader','atas'].includes(target)){
       if(!url.hash.startsWith('#pair=')&&!box.open)box.showModal();
       const clean=new URL(location.href);clean.searchParams.delete('connect');clean.searchParams.delete('result');
       history.replaceState(null,'',clean);

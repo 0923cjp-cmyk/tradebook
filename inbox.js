@@ -91,50 +91,105 @@
     }
     return reports;
   }
+  /* ATAS keeps every fill of the account, so a position becomes one trade: from the first fill until it is
+     flat again, with average prices. Scaling in and out stays one record, as a trader counts it.
+     A day whose fills cancel out is read on its own, so one fill missing months ago cannot shift later trades,
+     unless the platform itself says that the position from the day before is still there. */
+  const MONTH=30*864e5;
+  function trips(docs,specs){
+    const books=new Map(),reports=new Map();
+    const round=v=>+v.toFixed(8);
+    for(const d of [...docs].sort((a,b)=>a.day<b.day?-1:1)){
+      need(d&&typeof d.account==='string'&&d.account&&DAY.test(d.day));
+      if(!reports.has(d.account))reports.set(d.account,{account:{id:d.account,name:d.account},mode:'atas',rows:[],voided:[],pending:0,held:[]});
+      const report=reports.get(d.account),fills=Object.values(d.fills||{}).map(decode),by=new Map();
+      const known=d.positions==null?new Map():new Map(JSON.parse(d.positions));
+      const stops=Object.values(d.stops||{}).map(v=>{const [at,sign,,price,contract]=String(v).split('|');return {at:Date.parse(at),sign:+sign,price:+price,contract}}).filter(x=>x.at&&x.price>0);
+      for(const f of fills){if(!by.has(f.contract))by.set(f.contract,[]);by.get(f.contract).push(f)}
+      for(const [contract,list] of by){
+        if(specs[contract.replace(/[FGHJKMNQUVXZ]\d{1,4}$/,'')]?.asset!=='futures'){report.held.push({contract,day:d.day,reason:'product'});continue}
+        list.sort((a,b)=>a.time-b.time||(a.id.length-b.id.length)||(a.id<b.id?-1:1));
+        const key=JSON.stringify([d.account,contract]),whole=list.reduce((n,f)=>n+f.sign*f.qty,0)===0,rows=[];
+        const real=known.get(contract),agrees=q=>real===undefined||Math.abs(real)===Math.abs(q);
+        let kept=books.get(key)||null;
+        if(kept&&list[0].time-kept.from>MONTH)kept=null;
+        const alone=whole&&!(kept&&real&&agrees(kept.net));
+        let trip=alone||!kept?null:{...kept,ids:[...kept.ids]};
+        for(const f of list){
+          let left=f.qty;
+          while(left){
+            if(!trip)trip={side:f.sign,net:0,qty:0,in:0,out:0,fee:0,from:f.time,ids:[]};
+            const opening=f.sign===trip.side,q=opening?left:Math.min(left,trip.net);
+            trip.ids.push(f.id);trip.fee+=f.fee*q/f.qty;
+            if(opening){trip.net+=q;trip.qty+=q;trip.in+=q*f.price}else{trip.net-=q;trip.out+=q*f.price}
+            left-=q;
+            if(trip.net)continue;
+            const entry=round(trip.in/trip.qty),exit=round(trip.out/trip.qty);
+            // The first stop placed for this position, on the losing side of the entry: the risk that was planned.
+            const stop=stops.filter(x=>x.contract===contract&&x.sign===-trip.side&&x.at>=trip.from-60000&&x.at<=f.time+2000&&(entry-x.price)*trip.side>0).sort((a,b)=>a.at-b.at)[0];
+            rows.push({pair:JSON.stringify([trip.ids[0],f.id]),contract,qty:trip.qty,side:trip.side===1?'LONG':'SHORT',entry,exit,stop:stop?.price??null,
+              entryDate:new Date(trip.from).toISOString(),exitDate:new Date(f.time).toISOString(),sourceIds:[...new Set(trip.ids)],cost:trip.fee});
+            trip=null;
+          }
+        }
+        if(alone){if(real===0)books.delete(key);report.rows.push(...rows)}
+        else if(agrees(trip?.net||0)){books.set(key,trip);report.rows.push(...rows)}
+        else{books.delete(key);report.held.push({contract,day:d.day,reason:'position'})}
+      }
+    }
+    for(const [key,trip] of books)if(trip)reports.get(JSON.parse(key)[0]).pending+=trip.net;
+    return [...reports.values()];
+  }
   // Existing records win. A manual or file import of the same trade also counts as present.
   function merge(old,rows,ignored=[]){
     const skip=new Set(ignored),seen=new Set(old.map(t=>t.id)),used=new Set(),index=new Map();
-    const key=t=>JSON.stringify([t.symbol,t.side,+t.qty,+t.entry,+t.exit]);
+    const key=t=>JSON.stringify([t.symbol,t.side,+t.qty]),level=(a,b)=>Math.abs(a-b)<=Math.abs(b)*2e-6;
     for(const t of old){
       if(!index.has(key(t)))index.set(key(t),[]);
       index.get(key(t)).push(t);
     }
     const near=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))<2000;
+    // ATAS may number old fills anew. A record that none of today's rows claims is then the same trade.
+    const claimed=new Set(rows.map(t=>t.id)),other=(p,t)=>!p.brokerAccount||p.brokerMode!==t.brokerMode||t.brokerMode==='atas'&&p.brokerAccount===t.brokerAccount&&!claimed.has(p.id);
     const fresh=[];let duplicates=0;
     for(const t of rows){
       if(seen.has(t.id)||skip.has(t.id)){duplicates++;continue}
-      const same=(index.get(key(t))||[]).find(p=>!used.has(p.id)&&!(p.brokerAccount&&p.brokerMode===t.brokerMode)&&(!p.account||p.account===t.account)&&
-        near(p.entryDate,t.entryDate)&&near(p.exitDate,t.exitDate));
+      const same=(index.get(key(t))||[]).find(p=>!used.has(p.id)&&other(p,t)&&(!p.account||p.account===t.account)&&
+        level(+p.entry,t.entry)&&level(+p.exit,t.exit)&&near(p.entryDate,t.entryDate)&&near(p.exitDate,t.exitDate));
       if(same){used.add(same.id);duplicates++;continue}
       seen.add(t.id);fresh.push(t);
     }
     return {fresh,duplicates};
   }
   async function collect(docs,link,specs,old){
-    const reports=fold(docs,specs),rows=[];
+    const from=p=>docs.filter(d=>(d.platform==='atas')===p);
+    const reports=[...fold(from(false),specs),...trips(from(true),specs)],rows=[];
     for(const r of reports)rows.push(...(await TBLink.normalize(r,specs,link.fee)).rows);
     const out=merge(old,rows,link.ignored);
     return {...out,accounts:reports.map(r=>r.account.name),pending:reports.reduce((n,r)=>n+r.pending,0),
       held:reports.flatMap(r=>r.held.map(h=>({...h,account:r.account.name})))};
   }
-  root.TBInbox={fold,merge,collect};
+  root.TBInbox={fold,trips,merge,collect};
   if(typeof document==='undefined')return;
 
   const url=new URL(location.href);
-  let pair=url.searchParams.get('connect')==='ninjatrader'&&url.hash.match(/^#pair=(\d{4,5})\.([a-f0-9]{64})$/);
+  const asked=['ninjatrader','atas'].includes(url.searchParams.get('connect'))?url.searchParams.get('connect'):'';
+  let pair=asked&&url.hash.match(/^#pair=(\d{4,5})\.([a-f0-9]{64})$/);
   if(url.hash.startsWith('#pair='))history.replaceState(null,'',url.pathname+url.search);
   const $=id=>document.getElementById('auto-'+id);
   root.TBInbox.start=({owner,store,specs,getTrades,append,notify})=>{
     const box=document.getElementById('sync-box');
     const link=store.doc('tv_link'),status=store.doc('tv_status');
     const removed=[];
-    let config=null,docs=[],beat=null,stops=[],stopDocs=null,cursor='',busy=false,again=false,last=null,closed=false,problem='';
+    let config=null,docs=[],beat=null,stops=[],stopDocs=null,whole=false,busy=false,again=false,last=null,closed=false,problem='';
     const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
     const say=(text='',error=false)=>{$('info').hidden=!text;$('info').textContent=text;$('info').classList.toggle('error',error)};
     const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.floor(m/60)+' 小时前':Math.floor(m/1440)+' 天前'};
     const ignored=()=>[...(config?.ignored||[]),...removed];
+    const app=()=>(pair?asked:config?.platform)==='atas'?'ATAS':'NinjaTrader';
     function paint(){
       const on=!!config?.device;
+      $('title').textContent=app()+' 自动同步';
       $('confirm').hidden=!pair;$('on').hidden=!on||!!pair;
       root.TBPanel?.set({auto:on,pair:!!pair});
       const seen=Math.max(beat?.at?.toMillis?.()||0,...docs.map(d=>d.at?.toMillis?.()||0));
@@ -143,7 +198,7 @@
       $('pill').classList.toggle('live',!!live&&!problem);
       root.TBPanel?.light('auto',!!live&&!problem);
       if(!on)return;
-      $('when').textContent=seen?'电脑上次上传：'+ago(seen)+(live?'':'。打开 NinjaTrader 后会自动补传当天成交。'):'等待电脑上传第一批成交。';
+      $('when').textContent=seen?'电脑上次上传：'+ago(seen)+(live?'':'。打开 '+app()+' 后会自动补传。'):'等待电脑上传第一批成交。';
       $('numbers').replaceChildren(...[[last?.accounts.length??0,'账户'],[last?.total??0,'已同步交易'],[last?.pending??0,'未平手数']].map(([v,t])=>{
         const d=document.createElement('div');d.append(el('b',v),el('span',t));return d;
       }));
@@ -163,7 +218,7 @@
           const active=()=>!closed&&!!config?.device;
           const out=await append(old=>collect(docs,{...config,ignored:ignored()},specs,old),active);
           if(!active())return;
-          const total=getTrades().filter(t=>t.brokerMode==='nt').length;
+          const total=getTrades().filter(t=>['nt','atas'].includes(t.brokerMode)).length;
           last={...out,total};problem='';
           const newest=docs.map(d=>d.day).sort().pop();
           if(newest&&newest!==config.cursor)link.set({cursor:newest},{merge:true}).catch(()=>{});
@@ -176,19 +231,22 @@
     const failed=e=>{problem=e.code==='permission-denied'?'云端不允许读取同步数据，请检查 Firestore 规则。':'云端连接中断，请刷新页面。';paint()};
     function watch(){
       if(stopDocs||!config?.device)return;
+      whole=!config.cursor;
       const from=config.cursor?new Date(Date.parse(config.cursor)-14*86400000).toISOString().slice(0,10):'0000';
       stopDocs=store.where('day','>=',from).onSnapshot(s=>{docs=s.docs.map(d=>d.data({serverTimestamps:'none'}));paint();process()},failed);
     }
     function unwatch(){stopDocs?.();stopDocs=null;docs=[];last=null}
     const local=async body=>{
-      need(pair&&+pair[1]>1023&&+pair[1]<=65535,'配对已过期，请在 NinjaTrader 里重新点「连接 TradeBook」。');
+      need(pair&&+pair[1]>1023&&+pair[1]<=65535,asked==='atas'?'配对已过期，请在 ATAS 的指标设置里重新勾选「连接」。':'配对已过期，请在 NinjaTrader 里重新点「连接 TradeBook」。');
       const r=await fetch('http://127.0.0.1:'+pair[1]+'/pair',{method:body?'POST':'GET',cache:'no-store',credentials:'omit',redirect:'error',
         referrerPolicy:'no-referrer',signal:AbortSignal.timeout(body?45000:15000),
         headers:{Authorization:'Bearer '+pair[2],...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)});
       const d=await r.json();
       need(r.ok&&!d.error,d.error||'电脑没有响应，请重试。');return d;
     };
-    const explain=e=>e instanceof TypeError||e.name==='TimeoutError'?'连不上电脑上的插件。请保持插件窗口打开，并在浏览器提示时允许访问本地网络。':
+    const safari=/^((?!chrom|android|edg).)*safari/i.test(navigator.userAgent);
+    const explain=e=>(e instanceof TypeError||e.name==='TimeoutError')&&safari?'Safari 不让网页连接电脑上的插件。请把 Chrome 或 Edge 设为默认浏览器，再回 '+app()+' 重新点连接。':
+      e instanceof TypeError||e.name==='TimeoutError'?'连不上电脑上的插件。请保持 '+app()+' 打开，并在浏览器提示时允许访问本地网络。':
       e.code==='permission-denied'?'云端不允许保存连接，请检查 Firestore 规则。':e.message;
     async function run(button,work){
       button.disabled=true;say();
@@ -196,11 +254,21 @@
     }
     async function greet(){
       $('user').textContent=(firebase.auth().currentUser?.email||'').replace(/^(.{0,2}).*(?=@)/,'$1***');
+      $('past-row').hidden=asked!=='atas';
       $('bind').disabled=true;say('正在读取电脑上的账户…');
       try{
         const d=await local();
-        need(d.version===4&&Array.isArray(d.accounts)&&d.accounts.length,'插件版本不匹配，请重新下载安装。');
-        $('list').replaceChildren(...d.accounts.map(a=>el('span',a,'auto-chip')));
+        if(asked==='atas'){
+          need(d.version===5&&Array.isArray(d.accounts),'插件版本不匹配，请重新下载安装。');
+          $('list').className='auto-pick';
+          $('list').replaceChildren(...d.accounts.map(a=>{
+            const l=el('label','','account-row'),c=el('input');c.type='checkbox';c.checked=true;c.value=String(a.name);
+            l.append(c,el('span',a.name),el('em',a.fills?a.fills+' 条成交 · 最近 '+String(a.last).slice(5).replace('-','/'):'还没有成交'));return l;
+          }),...(d.accounts.length?[]:[el('small','还没有读到账户。可以先连接，ATAS 登录账户后会自动同步。')]));
+        }else{
+          need(d.version===4&&Array.isArray(d.accounts)&&d.accounts.length,'插件版本不匹配，请重新下载安装。');
+          $('list').replaceChildren(...d.accounts.map(a=>el('span',a,'auto-chip')));
+        }
         say();$('bind').disabled=false;
       }catch(e){say(explain(e),true)}
     }
@@ -212,10 +280,14 @@
       need(window===window.top,'请在独立窗口连接。');
       const device=[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
       const before=config;
-      await link.set({device,fee,linkedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-      try{await local({uid:owner,refresh:user.refreshToken,device})}
-      catch(e){await link.set({device:before?.device??null},{merge:true}).catch(()=>{});throw e}
-      pair=null;paint();say('连接成功。以后打开 NinjaTrader 就会自动同步，这个网页可以关掉。');
+      const atas=asked==='atas',skip=[...$('list').querySelectorAll('input:not(:checked)')].map(c=>c.value);
+      // Chicago's trading day, as the plugin counts it: 17:00 starts the next one.
+      const today=new Date(Date.now()+7*36e5).toLocaleDateString('en-CA',{timeZone:'America/Chicago'});
+      await link.set({device,fee,platform:asked,...(atas?{cursor:null}:{}),linkedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      try{await local({uid:owner,refresh:user.refreshToken,device,...(atas?{skip,from:$('past').checked?'':today}:{})})}
+      catch(e){await link.set({device:before?.device??null,platform:before?.platform??null},{merge:true}).catch(()=>{});throw e}
+      const name=app();
+      pair=null;paint();say(atas?'连接成功，正在上传成交。以后打开 ATAS 就会自动同步，这个网页可以关掉。':'连接成功。以后打开 '+name+' 就会自动同步，这个网页可以关掉。');
     });
     $('cancel').onclick=()=>{pair=null;say();paint()};
     $('off-now').onclick=()=>run($('off-now'),async()=>{
@@ -223,7 +295,9 @@
     });
     stops.push(link.onSnapshot(s=>{
       const next=s.data()||null,was=config?.device;config=next&&{...next,fee:Number(next.fee)||0,ignored:Array.isArray(next.ignored)?next.ignored:[]};
-      if(was!==config?.device){unwatch();problem=''}
+      if(was!==config?.device){unwatch();problem='';root.TBPanel?.set({plat:'',firm:'',adding:false})}
+      // Older days arrived late: read everything once, then go back to the recent ones.
+      if(stopDocs&&config?.device&&!config.cursor){if(whole)process();else{stopDocs();stopDocs=null}}
       paint();watch();
     },failed));
     stops.push(status.onSnapshot(s=>{beat=s.data()||null;paint()},()=>{}));

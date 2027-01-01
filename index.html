@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="base.css?v=c14e60e0">
 <link rel="stylesheet" href="journal.css?v=9374da99">
 <link rel="stylesheet" href="ticket.css?v=31727280">
-<link rel="stylesheet" href="link.css?v=76212898">
+<link rel="stylesheet" href="link.css?v=52e509c6">
 <link rel="stylesheet" href="sheets.css?v=43f9faf6">
 <link rel="stylesheet" href="skin.css?v=87731f81">
 <link rel="stylesheet" href="plans.css?v=5a8cc7fd">
@@ -39,10 +39,10 @@
 <script defer src="brokers.js?v=8289b8e7"></script>
 <script defer src="local.js?v=6d4bb100"></script>
 <script defer src="motion.js?v=18a8ef86"></script>
-<script defer src="link.js?v=b7fd8a87"></script>
-<script defer src="inbox.js?v=730415e4"></script>
+<script defer src="link.js?v=b7ffbcf1"></script>
+<script defer src="inbox.js?v=7d0a0c11"></script>
 <script defer src="firms.js?v=6c7fa2cf"></script>
-<script defer src="app.js?v=4af12ae2"></script>
+<script defer src="app.js?v=2c2d6bc7"></script>
 <link rel="preload" as="script" fetchpriority="low" id="sdk" href="vendor/firebase-app-auth-firestore.js?v=4802b4fd">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
@@ -914,12 +914,30 @@
   <div class="modal-header"><h2 id="link-head">连接账户</h2><button class="plain" id="link-close" aria-label="关闭">✕</button></div>
   <div class="link-content">
     <p id="web-info" class="auto-info" role="status" hidden></p>
-    <section id="pick">
+    <section id="start">
+      <p>您用哪个平台交易？</p>
+      <button type="button" class="plat" data-plat="atas"><i>A</i><span><b>ATAS / ATAS X</b><small>Rithmic 等期货账户。平仓后几秒内自动上传</small></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronRight"/></svg></button>
+      <button type="button" class="plat" data-plat="tradovate"><i>T</i><span><b>Tradovate / NinjaTrader</b><small>Lucid、Apex 等公司的 Tradovate 账户</small></span><svg class="ico" aria-hidden="true"><use href="#ic-ChevronRight"/></svg></button>
+      <button type="button" class="btn" id="start-back" hidden>返回已连接的账户</button>
+    </section>
+    <section id="atas" hidden>
+      <p class="steps-phone">请在装有 ATAS 的电脑上打开这个网页来安装。装好后，手机上会自动看到同步过来的交易。</p>
+      <ol class="steps">
+        <li><b>下载插件</b><p>浏览器若提示此类文件不常见，选「保留」。</p>
+          <a class="btn primary" href="atas/TradeBookATAS.dll" download>下载 TradeBookATAS.dll</a></li>
+        <li><b>装进 ATAS</b><p>打开任意一张图表的<strong>指标窗口</strong>，点左下角的<strong>添加自定义指标</strong>（Add custom indicator），选中刚下载的文件。</p>
+          <svg class="steps-map" viewBox="0 0 320 132" role="img" aria-label="指标窗口示意：添加自定义指标按钮在左下角"><rect x=".5" y=".5" width="319" height="131" rx="12"/><path d="M0 26H320M118 26V132"/><text x="12" y="17.5">指标</text><g class="bars"><rect x="12" y="38" width="76" height="7" rx="3.5"/><rect x="12" y="54" width="60" height="7" rx="3.5"/><rect x="12" y="70" width="84" height="7" rx="3.5"/><rect x="132" y="38" width="118" height="7" rx="3.5"/><rect x="132" y="54" width="164" height="7" rx="3.5"/><rect x="132" y="70" width="92" height="7" rx="3.5"/></g><rect class="here" x="10" y="98" width="98" height="24" rx="8"/><text class="here-text" x="59" y="114" text-anchor="middle">+ 添加自定义指标</text></svg></li>
+        <li><b>加到图表，确认连接</b><p>在列表的 <strong>Custom</strong> 分组里把<strong>「TradeBook 自动同步」</strong>加到这张图表。网页会自动弹出，选好账户，点「确认连接」。</p></li>
+      </ol>
+      <small>只读成交和止损单，不会下单，也不读取 Rithmic 密码。一张图表挂上就够，所有账户和品种都会同步。ATAS 需要 Plus 或以上套餐才能加自定义指标。</small>
+      <button type="button" class="btn" data-plat-back>返回</button>
+    </section>
+    <section id="pick" hidden>
       <input id="pick-search" class="form-input" type="search" placeholder="搜索考核公司" aria-label="搜索考核公司" autocomplete="off">
       <div id="pick-list"></div>
       <p id="pick-none" hidden>没有找到这家公司。只要账户在 Tradovate 上，就可以连接。</p>
       <button type="button" class="text-link" id="pick-other">我的公司不在列表里</button>
-      <button type="button" class="btn" id="pick-back" hidden>返回已连接的账户</button>
+      <button type="button" class="btn" data-plat-back>返回</button>
     </section>
     <section id="firm" hidden>
       <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 15l6-6m-2-3 2-2a4 4 0 0 1 6 6l-3 3M6 11l-3 3a4.25 4.25 0 0 0 6 6l3-3"/></svg></span><div><b id="firm-name"></b><small>通过 Tradovate 连接 · 只读</small></div></div>
@@ -963,14 +981,15 @@
       <button type="button" class="btn" id="web-exit" data-web>断开 Tradovate</button>
     </section>
     <section id="auto" hidden>
-      <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8m0-4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/></svg></span><div><b>NinjaTrader 自动同步</b><small>电脑上传 · 只读</small></div><span id="auto-pill" class="auto-pill">未连接</span></div>
+      <div class="link-title"><span class="link-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8m0-4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/></svg></span><div><b id="auto-title">自动同步</b><small>电脑上传 · 只读</small></div><span id="auto-pill" class="auto-pill">未连接</span></div>
       <p id="auto-info" class="auto-info" role="status" hidden></p>
       <div id="auto-confirm" hidden>
         <p>把这台电脑连接到日志 <b id="auto-user"></b></p>
         <div id="auto-list" class="auto-chips"></div>
+        <label class="account-row" id="auto-past-row" hidden><input id="auto-past" type="checkbox" checked><span>把 ATAS 里已有的历史成交也同步过来</span></label>
         <label>每手往返手续费（美元）<input id="auto-fee" class="form-input" type="number" min="0" max="1000" step="any" value="0"></label>
         <small>平台提供佣金时优先使用平台数据，没有时才按这里计算。</small>
-        <small>连接后，插件会在这台电脑上加密保存日志登录状态。请只在自己的电脑上使用，可随时断开。</small>
+        <small>连接后，插件会在这台电脑上保存日志登录状态，只有您的系统用户能读取。请只在自己的电脑上使用，可随时断开。</small>
         <button class="btn primary" id="auto-bind">确认连接</button>
         <button class="btn" id="auto-retry">重新读取账户</button>
         <button class="btn" id="auto-cancel">取消</button>
