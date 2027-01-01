@@ -1,8 +1,8 @@
 /* 24-hour trading dial. Each hour's net result grows outward (profit) or inward (loss)
-   from the base circle; the bezel marks the three sessions; the hand is the current time.
+   from the base circle; the outer ring marks the three sessions; the hand is the current time.
    Midnight is at the top. All hours are Beijing wall time. */
 function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate}) {
-  const C=250,BASE=112,OUT=48,IN=28,TAU=Math.PI*2;
+  const C=250,BASE=114,OUT=46,IN=26,TAU=Math.PI*2;
   const at=(r,h)=>{const a=h/24*TAU-Math.PI/2;return [C+r*Math.cos(a),C+r*Math.sin(a)]};
   const p=(r,h)=>at(r,h).map(n=>n.toFixed(2)).join(' ');
   const arc=(r,a,b,back)=>{
@@ -17,17 +17,17 @@ function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate})
   let ticks='',numbers='',bars='',zones='',bezel='';
   for(let i=0;i<96;i++){
     const hour=i%4===0;
-    ticks+=`<path class="${hour?'tick hour':'tick'}" d="M${p(hour?191:197,i/4)}L${p(203,i/4)}"/>`;
+    ticks+=`<path class="${hour?'tick hour':'tick'}" d="M${p(hour?190:195,i/4)}L${p(200,i/4)}"/>`;
   }
   for(let h=0;h<24;h+=2){
-    const [x,y]=at(175,h);
+    const [x,y]=at(172,h);
     numbers+=`<text class="numeral" x="${x.toFixed(1)}" y="${y.toFixed(1)}" dy=".35em">${h}</text>`;
   }
   sessions.forEach((s,i)=>{
     const mid=(s.start+((s.end-s.start+24)%24)/2)%24,low=mid>6&&mid<18;
-    bezel+=`<path class="zone ${s.live?'live':''}" d="${arc(214,s.start+.1,s.end-.1)}"/>
-      <path id="dial-zone-${i}" d="${arc(low?236:226,s.start,s.end,low)}" fill="none"/>
-      <text class="zone-name ${s.live?'live':''}"><textPath href="#dial-zone-${i}" startOffset="50%">${s.label}</textPath></text>`;
+    bezel+=`<path class="zone ${s.live?'live':''}" data-zone="${i}" d="${arc(219,s.start+.28,s.end-.28)}"/>
+      <path id="dial-zone-${i}" d="${arc(low?250:234,s.start,s.end,low)}" fill="none"/>
+      <text class="zone-name ${s.live?'live':''}" data-zone="${i}"><textPath href="#dial-zone-${i}" startOffset="50%">${s.label}</textPath></text>`;
   });
   hours.forEach((h,i)=>{
     const mid=i+.5;
@@ -39,9 +39,9 @@ function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate})
   });
   const hand=now.hour+now.minute/60;
   host.innerHTML=`<svg viewBox="0 0 500 500" class="${animate?'arrive':''}" aria-hidden="true">
-    <circle class="plate-ring" cx="${C}" cy="${C}" r="203"/>
+    <circle class="face" cx="${C}" cy="${C}" r="206"/>
     ${bezel}${ticks}${numbers}<circle class="base" cx="${C}" cy="${C}" r="${BASE}"/>
-    ${bars}<g class="hand" style="--turn:${hand/24*360}deg"><path d="M${C} ${C-76}V${C-188}"/><path class="tip" d="M${C} ${C-206}l5.5 15h-11z"/></g>${zones}</svg>
+    ${bars}<g class="hand" style="--turn:${hand/24*360}deg"><path d="M${C} ${C-88}V${C-199}"/><circle class="tip" cx="${C}" cy="${C-88}" r="5"/></g>${zones}</svg>
     <div class="dial-read" aria-live="polite"><small></small><strong></strong><span></span></div>`;
   const [label,value,note]=host.querySelector('.dial-read').children,svg=host.firstElementChild;
   let picked=-1;

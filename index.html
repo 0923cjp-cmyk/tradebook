@@ -4,8 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>TradeBook Pro</title>
-<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTEiIGZpbGw9IiMwZTJhMjAiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4IDgpIHNjYWxlKC44KSI+PHBhdGggZD0iTTIgNlEyIDQgNCA0SDM1UTM5IDQgMzcgOEwzMyAxNUgxN0wxMSAyNCAzIDEwWiIgZmlsbD0iI2I4OTc1YSIvPjxwYXRoIGQ9Ik0xMyAxN0gyOEwyMiAzNFEyMSAzNyAxOCAzN0gxMFE4IDM3IDkgMzRaIiBmaWxsPSIjOGE2YzM4Ii8+PHBhdGggZD0iTTMgNVE0IDQgNiA0SDM1UTM5IDQgMzcgOEwzMyAxNUgxOEwxMiAyM1oiIGZpbGw9IiNlNmNkOTgiLz48cGF0aCBkPSJNMTggMTVIMjlMMjQgMjhIMTNaIiBmaWxsPSIjYzlhOTY4Ii8+PC9nPjwvc3ZnPg==">
-<meta name="theme-color" content="#0c1f18">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiM0ZGIyZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwMDYyZjAiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHJ4PSIxMSIgZmlsbD0idXJsKCNnKSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkuNDAwIDkpIHNjYWxlKC43NCkiPjxwYXRoIGQ9Ik0yIDZRMiA0IDQgNEgzNVEzOSA0IDM3IDhMMzMgMTVIMTdMMTEgMjQgMyAxMFoiIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iLjU1Ii8+PHBhdGggZD0iTTEzIDE3SDI4TDIyIDM0UTIxIDM3IDE4IDM3SDEwUTggMzcgOSAzNFoiIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iLjUiLz48cGF0aCBkPSJNMyA1UTQgNCA2IDRIMzVRMzkgNCAzNyA4TDMzIDE1SDE4TDEyIDIzWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xOCAxNUgyOUwyNCAyOEgxM1oiIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iLjYyIi8+PC9nPjwvc3ZnPg==">
+<link rel="apple-touch-icon" href="logo.png">
+<meta name="apple-mobile-web-app-title" content="TradeBook">
+<meta name="theme-color" content="#f2f2f7">
 <style>
   /* ============ Theme: Light (default, TradingView-style) ============ */
   :root, [data-theme="light"] {
@@ -1854,11 +1856,11 @@
 .strat-stat-label {font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:3px;font-weight:600;}
 .strat-stat-value {font-size:13px;font-weight:600;color:var(--text-0);font-family:inherit;}
 </style>
-<link rel="stylesheet" href="journal.css?v=dial1">
-<link rel="stylesheet" href="ticket.css?v=jp5">
-<link rel="stylesheet" href="link.css?v=web1">
-<link rel="stylesheet" href="sheets.css?v=dial1">
-<link rel="stylesheet" href="skin.css?v=dial1">
+<link rel="stylesheet" href="journal.css?v=ios1">
+<link rel="stylesheet" href="ticket.css?v=ios1">
+<link rel="stylesheet" href="link.css?v=ios1">
+<link rel="stylesheet" href="sheets.css?v=ios1">
+<link rel="stylesheet" href="skin.css?v=ios1">
 <script src="link.js?v=web1"></script><script src="inbox.js?v=web1"></script>
 </head>
 <body>
@@ -1933,21 +1935,16 @@
 </svg>
 
 <div id="login-screen">
-  <div class="ls-stage"><figure class="dial" id="ls-dial"></figure></div>
   <div class="ls-panel">
-    <span class="wordmark"><svg class="emblem" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z" fill="#b8975a"/><path d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z" fill="#8a6c38"/><path d="M3 5Q4 4 6 4H35Q39 4 37 8L33 15H18L12 23Z" fill="#e6cd98"/><path d="M18 15H29L24 28H13Z" fill="#c9a968"/></svg><b>TradeBook</b></span>
-    <h1 data-label="每一笔交易，
-都留下答案|Every trade
-leaves an answer|每一筆交易，
-都留下答案">每一笔交易，
-都留下答案</h1>
-    <p data-label="您的私人交易日志。
-每天的成交与盈亏，一眼看清。|Your private trading journal.
-Every fill and every result at a glance.|您的私人交易日誌。
-每天的成交與盈虧，一眼看清。">您的私人交易日志。
-每天的成交与盈亏，一眼看清。</p>
-    <button class="ls-btn" id="ls-google-btn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#1a1f12" d="M24 20v8.2h11.5c-.5 2.8-3.2 8.2-11.5 8.2a12.4 12.4 0 0 1 0-24.8c3.9 0 6.6 1.7 8.1 3.1l5.5-5.3C34 6.100 29.500 4 24 4a20 20 0 1 0 0 40c11.500 0 19.200-8.100 19.200-19.500 0-1.700-.2-3-.5-4.500z"/></svg><span id="ls-btn-text">用 Google 账号登录</span></button>
+    <span class="emblem"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z" fill="#fff" fill-opacity=".55"/><path d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z" fill="#fff" fill-opacity=".5"/><path d="M3 5Q4 4 6 4H35Q39 4 37 8L33 15H18L12 23Z" fill="#fff"/><path d="M18 15H29L24 28H13Z" fill="#fff" fill-opacity=".62"/></svg></span>
+    <h1 data-label="欢迎使用 TradeBook|Welcome to TradeBook|歡迎使用 TradeBook">欢迎使用 TradeBook</h1>
+    <ul>
+      <li><svg class="ico" aria-hidden="true"><use href="#ic-Clock3"/></svg><div><b data-label="24 小时盈亏时钟|24-hour P&L clock|24 小時盈虧時鐘">24 小时盈亏时钟</b><span data-label="哪个钟点最赚钱，一眼就知道。|See which hours make you money.|哪個鐘點最賺錢，一眼就知道。">哪个钟点最赚钱，一眼就知道。</span></div></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#ic-CalendarDays"/></svg><div><b data-label="盈亏日历|P&L calendar|盈虧日曆">盈亏日历</b><span data-label="每天赚多少、亏多少，用颜色看。|Every day’s result, by colour.|每天賺多少、虧多少，用顏色看。">每天赚多少、亏多少，用颜色看。</span></div></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#ic-RefreshCcw"/></svg><div><b data-label="成交自动入账|Automatic fills|成交自動入帳">成交自动入账</b><span data-label="连上 NinjaTrader，免去手动记录。|Connect NinjaTrader and stop typing trades in.|連上 NinjaTrader，免去手動記錄。">连上 NinjaTrader，免去手动记录。</span></div></li>
+    </ul>
     <div class="ls-error" id="ls-error" role="alert" hidden></div>
+    <button class="ls-btn" id="ls-google-btn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 20v8.2h11.5c-.5 2.8-3.2 8.2-11.5 8.2a12.4 12.4 0 0 1 0-24.8c3.9 0 6.6 1.7 8.1 3.1l5.5-5.3C34 6.100 29.500 4 24 4a20 20 0 1 0 0 40c11.500 0 19.200-8.100 19.200-19.500 0-1.700-.2-3-.5-4.500z"/></svg><span id="ls-btn-text">用 Google 账号登录</span></button>
   </div>
 </div>
 
@@ -1955,7 +1952,7 @@ Every fill and every result at a glance.|您的私人交易日誌。
   <button id="shade" aria-label="关闭菜单" tabindex="-1"></button>
   <aside class="sidebar" id="rail">
     <div class="rail-top">
-      <a class="wordmark" href="#app" data-nav="dashboard" aria-label="TradeBook"><svg class="emblem" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z" fill="#b8975a"/><path d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z" fill="#8a6c38"/><path d="M3 5Q4 4 6 4H35Q39 4 37 8L33 15H18L12 23Z" fill="#e6cd98"/><path d="M18 15H29L24 28H13Z" fill="#c9a968"/></svg><b>TradeBook</b></a>
+      <a class="wordmark" href="#app" data-nav="dashboard" aria-label="TradeBook"><span class="emblem"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M2 6Q2 4 4 4H35Q39 4 37 8L33 15H17L11 24 3 10Z" fill="#fff" fill-opacity=".55"/><path d="M13 17H28L22 34Q21 37 18 37H10Q8 37 9 34Z" fill="#fff" fill-opacity=".5"/><path d="M3 5Q4 4 6 4H35Q39 4 37 8L33 15H18L12 23Z" fill="#fff"/><path d="M18 15H29L24 28H13Z" fill="#fff" fill-opacity=".62"/></svg></span><b>TradeBook</b></a>
       <button id="fold" class="plain" title="收起或展开导航" aria-label="收起或展开导航"><svg class="ico" aria-hidden="true"><use href="#ic-PanelLeft"/></svg></button>
     </div>
     <nav class="nav" aria-label="工作区">
@@ -1982,7 +1979,7 @@ Every fill and every result at a glance.|您的私人交易日誌。
       </div>
     </div>
   </aside>
-  <nav class="dock" aria-label="底部导航"><button class="nav-item active" data-view="dashboard"><svg class="ico" aria-hidden="true"><use href="#ic-LayoutDashboard"/></svg><span data-i18n="nav.dashboard"></span></button><button class="nav-item" data-view="trades"><svg class="ico" aria-hidden="true"><use href="#ic-NotebookText"/></svg><span data-i18n="nav.trades"></span></button><button class="dock-add" data-task="add" aria-label="新建交易"><svg class="ico" aria-hidden="true"><use href="#ic-Plus"/></svg></button><button class="nav-item" data-view="calendar"><svg class="ico" aria-hidden="true"><use href="#ic-CalendarDays"/></svg><span data-i18n="nav.calendar"></span></button><button class="nav-item" data-view="analytics"><svg class="ico" aria-hidden="true"><use href="#ic-ChartNoAxesCombined"/></svg><span data-i18n="nav.analytics"></span></button><button class="nav-item" id="nav-open" aria-expanded="false" aria-controls="rail"><svg class="ico" aria-hidden="true"><use href="#ic-Menu"/></svg><span data-label="更多|More|更多"></span></button></nav>
+  <nav class="dock" aria-label="底部导航"><div class="tabbar"><button class="nav-item active" data-view="dashboard"><svg class="ico" aria-hidden="true"><use href="#ic-LayoutDashboard"/></svg><span data-i18n="nav.dashboard"></span></button><button class="nav-item" data-view="trades"><svg class="ico" aria-hidden="true"><use href="#ic-NotebookText"/></svg><span data-i18n="nav.trades"></span></button><button class="nav-item" data-view="calendar"><svg class="ico" aria-hidden="true"><use href="#ic-CalendarDays"/></svg><span data-i18n="nav.calendar"></span></button><button class="nav-item" data-view="analytics"><svg class="ico" aria-hidden="true"><use href="#ic-ChartNoAxesCombined"/></svg><span data-i18n="nav.analytics"></span></button><button class="nav-item" id="nav-open" aria-expanded="false" aria-controls="rail"><svg class="ico" aria-hidden="true"><use href="#ic-Menu"/></svg><span data-label="更多|More|更多"></span></button></div><button class="dock-add" data-task="add" aria-label="新建交易"><svg class="ico" aria-hidden="true"><use href="#ic-Plus"/></svg></button></nav>
   <main class="main">
     <div role="status" hidden id="cloud-alert"><svg class="ico" aria-hidden="true"><use href="#ic-Cloud"/></svg><span id="cloud-info"></span><button class="btn" hidden id="emergency-export">完整备份</button></div>
     <div id="demo-note" hidden><svg class="ico" aria-hidden="true"><use href="#ic-FlaskConical"/></svg><span data-label="演示模式 · 刷新后重置|Demo · resets on reload|演示模式 · 重整後重設"></span><a href="?" data-label="去登录|Sign in|去登入"></a></div>
@@ -2014,9 +2011,9 @@ Every fill and every result at a glance.|您的私人交易日誌。
         <button class="btn" data-task="import"><svg class="ico" aria-hidden="true"><use href="#ic-FileUp"/></svg><span data-label="导入与恢复|Import & restore|匯入與還原"></span></button>
         <button class="btn" id="demo-link"><svg class="ico" aria-hidden="true"><use href="#ic-ChartCandlestick"/></svg><span data-label="查看演示|View demo|檢視演示"></span></button>
       </section>
-      <section class="plate">
-        <div class="plate-main">
-          <div class="plate-head">
+      <section class="widgets">
+        <div class="tile hero">
+          <div class="hero-head">
             <div>
               <span class="net-label"><span data-label="净盈亏|Net P&amp;L|淨盈虧"></span><button class="plain" data-metric="0" aria-label="净盈亏说明"><svg class="ico" aria-hidden="true"><use href="#ic-Info"/></svg></button></span>
               <strong class="net-value" id="net-value"></strong>
@@ -2030,7 +2027,10 @@ Every fill and every result at a glance.|您的私人交易日誌。
           </div>
           <div class="plot" id="performance" tabindex="0" role="group" aria-label="盈亏图，可用左右箭头查看数据"></div>
         </div>
-        <figure class="dial" id="dial" tabindex="0" role="group" aria-label="24 小时盈亏表盘，可用左右箭头查看每小时数据"></figure>
+        <div class="tile clock-tile">
+          <div class="tile-head"><h2 data-label="24 小时盈亏|P&L by hour|24 小時盈虧"></h2><span class="quiet" data-label="北京时间|Beijing time|北京時間"></span></div>
+          <figure class="dial" id="dial" tabindex="0" role="group" aria-label="24 小时盈亏表盘，可用左右箭头查看每小时数据"></figure>
+        </div>
         <div id="metrics" class="figures"></div>
       </section>
       <div class="board">
@@ -2056,7 +2056,7 @@ Every fill and every result at a glance.|您的私人交易日誌。
         <section class="tile profile-tile">
           <div class="score-total">
             <h2><span data-label="交易评分|Trading score|交易評分"></span><button class="plain" data-pop="score" aria-label="查看评分规则"><svg class="ico" aria-hidden="true"><use href="#ic-Info"/></svg></button></h2>
-            <strong id="score-value"></strong><span>/ 100</span>
+            <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50"/><circle class="on" id="score-ring" cx="60" cy="60" r="50" pathLength="100"/></svg><strong id="score-value"></strong></div>
           </div>
           <div id="radar"></div>
         </section>
@@ -2887,8 +2887,8 @@ Every fill and every result at a glance.|您的私人交易日誌。
 </dialog>
 <script src="session-clock.js?v=jp5"></script>
 <script src="marks.js"></script>
-<script src="plot.js?v=dial1"></script>
-<script src="dial.js?v=dial1"></script>
+<script src="plot.js?v=ios1"></script>
+<script src="dial.js?v=ios1"></script>
 <script src="vendor/fflate.min.js"></script>
 <script src="vault.js?v=3"></script>
 <script src="brokers.js?v=3"></script>
@@ -3226,6 +3226,7 @@ Every fill and every result at a glance.|您的私人交易日誌。
   function applyTheme(theme) {
     currentTheme = theme;
     document.documentElement.setAttribute('data-theme', theme);
+    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#000000' : '#f2f2f7';
     try { if(!demo)localStorage.setItem(THEME_KEY, theme); } catch (e) {}
     $$('#theme-toggle button').forEach(b => b.classList.toggle('active', b.dataset.themeVal === theme));
     // Re-render active view to update charts with new colors
@@ -4479,8 +4480,8 @@ Every fill and every result at a glance.|您的私人交易日誌。
     $('net-note').textContent=!valid?loc('导入或同步后，这里显示您的累计盈亏','Import or sync trades to see your result','匯入或同步後，這裡顯示您的累計盈虧'):
       loc(`${s.count} 笔已平仓，${s.tradingDays} 个交易日`,`${s.count} closed trades over ${s.tradingDays} days`,`${s.count} 筆已平倉，${s.tradingDays} 個交易日`)+
       (Math.abs(streak)>1?loc(`，目前连${streak>0?'胜':'亏'} ${Math.abs(streak)} 笔`,`, ${Math.abs(streak)} ${streak>0?'wins':'losses'} in a row`,`，目前連${streak>0?'勝':'虧'} ${Math.abs(streak)} 筆`):'');
-    $('metrics').innerHTML=metrics.slice(1).map(([name,value,sub,graphic],i)=>`<article class="kpi">
-      <div class="k-title">${name}<button class="plain" data-metric="${i+1}" aria-label="${name}">${icon('Info')}</button></div>
+    $('metrics').innerHTML=metrics.slice(1).map(([name,value,sub,graphic],i)=>`<article class="tile kpi t${i}">
+      <div class="k-title"><i>${icon(['Trophy','ChartNoAxesCombined','ArrowRightLeft','Activity'][i])}</i><span>${name}</span><button class="plain" data-metric="${i+1}" aria-label="${name}">${icon('Info')}</button></div>
       <strong class="k-value">${value}</strong>${graphic}<div class="k-sub">${sub}</div></article>`).join('');
   }
 
@@ -4512,9 +4513,7 @@ Every fill and every result at a glance.|您的私人交易日誌。
   }
   setInterval(()=>{
     if(document.hidden)return;
-    const stage=$('login-screen');
-    if(!stage.hidden)drawTradeDial($('ls-dial'),{...dialState([]),onPick(){}});
-    else if(currentView==='dashboard'&&!$('dial').matches(':hover,:focus'))drawDial(dashboardList.filter(isClosed));
+    if($('login-screen').hidden&&currentView==='dashboard'&&!$('dial').matches(':hover,:focus'))drawDial(dashboardList.filter(isClosed));
   },60000);
 
   function profileChart(s,list,dayPnls) {
@@ -4532,6 +4531,7 @@ Every fill and every result at a glance.|您的私人交易日誌。
     breakdown=rules;
     const score=rules.reduce((v,x)=>v+x[1],0)/6;
     $('score-value').textContent=list.length?score.toFixed(0):'—';
+    $('score-ring').style.strokeDasharray=(list.length?score:0)+' 100';
     $('radar').innerHTML=rules.map(([label,v,rule])=>`<div class="measure ${list.length&&v<40?'low':''}" title="${rule}"><div>${label}<b>${list.length?v.toFixed(0):'—'}</b></div><i style="--v:${list.length?v:0}%"></i></div>`).join('');
   }
 
@@ -4555,7 +4555,7 @@ Every fill and every result at a glance.|您的私人交易日誌。
     }
     const name=dd?loc('回撤','Drawdown'):bars?loc('每日盈亏','Daily P&L','每日盈虧'):loc('累计盈亏','Net P&L','累計盈虧');
     plotJournalChart($('performance'),{labels,bars,format:money,compact:short,escape:escapeHtml,
-      empty:emptyNote(),series:[{data,name,color:dd?'var(--coral)':'var(--line)'}],
+      empty:emptyNote(),series:[{data,name,color:dd||sum<0?'var(--coral)':'var(--mint)'}],
       onPick:i=>showDay(keys[i],rows)});
     $$('#chart-modes button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mode===mode)));
   }
@@ -6314,7 +6314,6 @@ Every fill and every result at a glance.|您的私人交易日誌。
     },failed);
   }
   refreshLabels();
-  drawTradeDial($('ls-dial'),{...dialState([]),animate:true,onPick(){}});
   if(demo)initApp({displayName:'Demo',uid:'demo'});
   else {
     loginButton.onclick=()=>{
