@@ -41,6 +41,9 @@
 - 一笔交易 = 从开仓到全部平掉。分批进出合成一笔，用加权均价，手续费相加；反手从下一笔算起。规则在 `inbox.js` 的 `trips()`。
 - 止损取入场时挂的第一张止损单，自动算 R。之后移动止损不改变原计划风险。
 - 当天成交与持仓对不上时先不写入，并在同步窗口里提示。
+- 新同步的交易不带策略，放在「待归类」：交易记录页的分栏、策略管理左侧的数字，点「待归类」即可选策略。
+- 上传格式和入账规则见 `atas/FORMAT.md`。`tests/reliable.cjs` 用答案已知的随机交易核对入账结果。
+- 界面上已不提供 Tradovate、NinjaTrader 和旧版 Rithmic 程序，相关文件仍在 `functions/`、`ninjatrader/`、`sync/`。
 - 改了 `atas/src/` 后运行 `atas/build.sh`，再运行 `node --test tests/atas.cjs`。测试用的是成品 DLL 和一个模拟的 ATAS。
 
 ## 自营公司与折扣

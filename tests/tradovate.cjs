@@ -3,26 +3,6 @@ const test=require('node:test'),assert=require('node:assert/strict');
 require('../vault.js');require('../link.js');
 const specs={MNQ:{asset:'futures',contractSize:2}};
 const origin='https://tradebook-journal-d5n.pages.dev',endpoint=origin+'/api/broker';
-const encoded=s=>Buffer.from(s).toString('base64');
-const fill=(id,sign,qty,price,fee=0)=>[encoded('MNQH27'),encoded(String(id)),new Date(1700000000000+id*1000).toISOString(),sign,qty,price,fee];
-test('Desktop FIFO, partial exit, reversal, commission, duplicates, mismatch and unknown products',async()=>{
- const sample={account:encoded('NT-A'),fills:[fill(1,1,3,100,3),fill(2,-1,1,111,1),fill(2,-1,1,111,1),
-   fill(3,-1,4,105,4),fill(4,1,1,104,1)],positions:[[encoded('MNQH27'),-1]]};
- const r=TBLink.desktop(sample);
- assert.equal(r.pending,1);
- assert.deepEqual(r.rows.map(x=>[x.side,x.qty,x.cost]),[['LONG',1,2],['LONG',2,4],['SHORT',1,2]]);
- const report=await TBLink.normalize(r,specs,3);
- const previous=report.rows.map(t=>({...t,notes:'keep',images:['keep']}));
- assert.equal(TBLink.merge(previous,report).duplicates,3);
- assert.equal(previous[0].images[0],'keep');
- assert.equal(TBLink.merge([],report).fresh[0].fee,2);
- assert.throws(()=>TBLink.merge([{...previous[0],exit:117}],report),/变化/);
- assert.throws(()=>TBLink.desktop({...sample,positions:[]}),/不一致/);
- assert.throws(()=>TBLink.desktop({...sample,fills:[...sample.fills,fill(2,-1,2,110)]}),/冲突/);
- await assert.rejects(()=>TBLink.normalize(r,{},3),/乘数/);
- const other=await TBLink.normalize(TBLink.desktop({...sample,account:encoded('NT-B')}),specs,3);
- assert.equal(TBLink.merge(previous,other).fresh.length,3);
-});
 const fixture=()=>({
  'account/list':[{id:11,name:'Test A'},{id:22,name:'Test B'}],
  'position/list':[{id:101,accountId:11,contractId:10,netPos:0},{id:102,accountId:22,contractId:11,netPos:2}],

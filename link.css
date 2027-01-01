@@ -6,29 +6,18 @@
 #sync-box .link-title small{margin:0}
 #sync-box span.link-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:linear-gradient(145deg,#a293ff,#6233df);color:white;box-shadow:var(--bevel),0 6px 18px #583dd232}
 .link-mark svg{width:24px;height:24px}
-#link-pill{font-size:12px;color:var(--text-2);margin-left:auto;border-radius:24px;padding:4px 12px;background:var(--well)}
-#link-pill.live{color:var(--green-strong);background:var(--green-soft)}
-#sync-box h3,#link-name{font-size:16px;font-weight:650;overflow-wrap:anywhere}
 #sync-box p,#sync-box ol{color:var(--text-1);font-size:13px;margin:8px 0 14px}
 #sync-box ol{padding-left:1.4em}
 #sync-box li{margin:9px 0}
 #sync-box li::marker{color:var(--accent-hover);font-weight:bold}
 #sync-box a:not(.btn){color:var(--accent-hover)}
 #sync-box small,#sync-box code{color:var(--text-2);display:block;font-size:12px;overflow-wrap:anywhere;margin:8px 0}
-#sync-box details{border-top:1px solid var(--rim);margin-top:13px;padding-top:12px}
-#sync-box summary{cursor:pointer;color:var(--text-1);font-size:13px;min-height:24px}
 #sync-box label{display:block;font-size:13px;margin-top:10px}
 #sync-box :is(.form-input,.form-select){width:100%;margin-top:5px;min-height:44px;font-size:16px}
 #sync-box .btn{display:flex;justify-content:center;width:100%;min-height:44px;margin:10px 0 2px;font-size:14px;text-decoration:none}
-#sync-box #link-info{border-radius:13px;padding:10px 12px;background:var(--well);color:var(--text-1);margin:0 0 14px;overflow-wrap:anywhere}
-#sync-box #link-info.error{background:var(--red-soft);color:var(--red-strong)}
-#link-metrics{display:grid;grid-template-columns:repeat(3,1fr);background:var(--well);border-radius:16px;padding:14px 4px;margin:12px 0;text-align:center}
-#link-metrics b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-#link-metrics span{color:var(--text-2);font-size:12px}
 #sync-box button:disabled{opacity:.6;cursor:progress}
 @media(max-width:490px){#sync-box .link-content{padding:16px 17px max(17px,env(safe-area-inset-bottom))}}
 
-#link-more>.link-title{padding-top:6px}
 #sync-box .auto-pill{font-size:12px;color:var(--text-2);margin-left:auto;border-radius:24px;padding:4px 12px;background:var(--well);white-space:nowrap}
 #sync-box .auto-pill.live{color:var(--green-strong);background:var(--green-soft)}
 #sync-box .auto-info{border-radius:13px;padding:10px 12px;background:var(--well);color:var(--text-1);margin:0 0 14px;font-size:13px;overflow-wrap:anywhere}
@@ -39,27 +28,10 @@
 .auto-numbers{display:grid;grid-template-columns:repeat(3,1fr);background:var(--well);border-radius:16px;padding:14px 4px;margin:12px 0;text-align:center}
 .auto-numbers b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
 .auto-numbers span{color:var(--text-2);font-size:12px}
-#pick-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
-#sync-box .firm{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border:1px solid var(--rim);border-radius:15px;background:var(--well);color:var(--text-0,inherit);font:inherit;cursor:pointer;min-height:60px}
-#sync-box .firm:hover,#sync-box .firm:focus-visible{border-color:var(--accent-hover)}
-.firm i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;color:#fff;font:600 15px/1 inherit;font-style:normal}
-.firm span{min-width:0}.firm b{display:block;font-size:13px;line-height:1.35;font-weight:600}#sync-box .firm small{margin:1px 0 0;font-size:11px}
-#pick-other{font-size:13px;margin:0 0 6px}
-#web-wait{text-align:center;padding:14px 0}.web-spin{display:grid;place-items:center;width:92px;height:92px;margin:0 auto 16px;border-radius:50%;position:relative}
-.web-spin:before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--rim);border-top-color:var(--accent-hover);animation:web-turn 1s linear infinite}
-@keyframes web-turn{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.web-spin:before{animation-duration:4s}}
-#choose-list{max-height:240px;overflow:auto;margin:10px 0}
 #sync-box .account-row{display:flex;align-items:center;gap:10px;margin:0 0 7px;padding:11px 13px;border-radius:13px;background:var(--well);cursor:pointer}
 .account-row span{min-width:0;overflow-wrap:anywhere}.account-row em{margin-left:auto;font-style:normal;font-size:11px;color:var(--text-2)}
 .account-row input{width:18px;height:18px;accent-color:#6846e4}
-@media(max-width:420px){#pick-list{grid-template-columns:1fr}}
 
-/* platform first, then its own steps */
-#sync-box .plat{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:15px 16px;margin:10px 0;border:0;border-radius:20px;background:var(--cell);color:var(--text-0);font:inherit;cursor:pointer;min-height:78px}
-#sync-box .plat:hover,#sync-box .plat:focus-visible{box-shadow:0 0 0 2px var(--accent)}
-.plat i{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:var(--accent);color:#fff;font:700 21px/1 var(--font);font-style:normal}
-.plat span{flex:1;min-width:0}.plat b{display:block;font-size:17px;letter-spacing:-.01em}#sync-box .plat small{margin:3px 0 0;font-size:13.5px;line-height:1.45}
-.plat .ico{width:18px;height:18px;color:var(--text-3);flex:none}
 #sync-box .steps{list-style:none;padding:0;margin:4px 0 16px;counter-reset:step}
 #sync-box .steps li{position:relative;padding:0 0 20px 44px;margin:0;counter-increment:step}
 #sync-box .steps li:before{content:counter(step);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--link);font:600 15px/1 var(--font)}
@@ -72,6 +44,38 @@
 .auto-pick{max-height:236px;overflow:auto;margin:10px 0}
 #sync-box .account-row span{flex:1}#sync-box #auto-past-row{margin-top:0}
 #sync-box .steps li:last-child{padding-bottom:0}
-.plat[data-plat=tradovate] i{background:#6d5bd0}
 #sync-box .steps-phone{display:none}
 @media (max-width:700px) and (pointer:coarse){#sync-box .steps-phone{display:block;margin:0 0 16px;padding:12px 14px;border-radius:14px;background:var(--accent-soft);color:var(--text-0);line-height:1.55}}
+/* ---- what ATAS and the journal agree on */
+#sync-box .auto-agree{display:flex;align-items:center;gap:8px;margin:12px 0 4px;padding:11px 14px;border-radius:14px;background:var(--green-soft);color:var(--green-strong);font-weight:500}
+.auto-agree .ico{width:17px;height:17px;flex:none;stroke-width:2.4}
+
+/* ---- trades that still need a strategy */
+#loose-count{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--accent);color:#fff;font:600 13px/22px var(--font);font-style:normal;text-align:center;font-variant-numeric:tabular-nums}
+@media(min-width:1140px){.slim #loose-count{position:absolute;right:4px;top:3px;min-width:17px;height:17px;padding:0 4px;font-size:10.5px;line-height:17px}}
+@media(min-width:801px) and (max-width:1139px){body:not(.show-nav) #loose-count{position:absolute;right:4px;top:3px;min-width:17px;height:17px;padding:0 4px;font-size:10.5px;line-height:17px}}
+.nav-item:has(#loose-count){position:relative}
+.filed{display:inline-flex;margin-bottom:var(--g)}
+.filed em{font-style:normal;margin-left:6px;color:var(--link);font-weight:600;font-variant-numeric:tabular-nums}
+.file-chip{display:block;max-width:100%;margin-top:3px;padding:0;border:0;background:none;color:var(--text-2);font:500 12.5px/1.3 var(--font);letter-spacing:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.symbol:has(.file-chip){display:block;white-space:nowrap}
+.file-chip:before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--c,var(--text-3));vertical-align:1px}
+.file-chip.loose{color:var(--link)}.file-chip.loose:before{background:none;box-shadow:inset 0 0 0 1.5px var(--link)}
+.file-chip:hover{text-decoration:underline;text-underline-offset:3px}
+.trade-fields .file-chip{max-width:100%;margin:0;font-size:inherit;font-weight:600;color:var(--text-0)}.trade-fields .file-chip.loose{color:var(--link)}
+#file-trade{display:flex;align-items:center;gap:12px;padding:4px 2px 16px}
+#file-trade div{flex:1;min-width:0}#file-trade b{display:block;font-size:17px;font-weight:600}#file-trade small{color:var(--text-2);font-size:14px}#file-trade strong{font-size:18px;font-variant-numeric:tabular-nums}
+#file-list{border-radius:20px;background:var(--cell);overflow:hidden}
+#file-list button{position:relative;display:flex;align-items:center;gap:13px;width:100%;min-height:54px;padding:10px 18px;border:0;background:none;color:var(--text-0);font:500 17px/1.35 var(--font);text-align:left;cursor:pointer}
+#file-list button+button:before{content:"";position:absolute;left:42px;right:0;top:0;height:.5px;background:var(--border-strong)}
+#file-list button:is(:hover,:focus-visible){background:var(--fill)}
+#file-list i{flex:none;width:11px;height:11px;border-radius:50%;background:var(--c)}
+#file-list span{flex:1;min-width:0;overflow-wrap:anywhere}#file-list .ico{width:18px;height:18px;color:var(--link);stroke-width:2.4}
+#file-list .quiet{color:var(--link);font-weight:400}#file-list .quiet i{background:none}
+@media(max-width:800px){
+  .filed{display:flex}.filed button{flex:1;padding-block:8px;font-size:15px}
+  #app #trades-table .symbol{display:flex;align-items:baseline;gap:9px;min-width:0}
+  #app #trades-table .file-chip{min-width:0;margin:0;padding:3px 0;font-size:13.5px}
+}
+@media(min-width:801px) and (max-width:1279px){#app #trades-table .symbol{min-width:76px;max-width:170px}}
+@media(min-width:1280px){#app #trades-table .symbol{flex:1;min-width:0}}

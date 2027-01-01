@@ -16,13 +16,6 @@ test('Pairs partial exits and reversals, keeps commission and stable ids',async(
  assert.equal(again.fresh.length,0);assert.equal(again.duplicates,3);assert.equal(kept[0].exit,1);
  assert.equal((await run([d],[],{ignored:[out.fresh[0].id]})).fresh.length,2);
 });
-test('Same ids as the previous desktop link, so upgrading does not duplicate',async()=>{
- const e=s=>Buffer.from(s).toString('base64');
- const old=TBLink.desktop({account:e('LFE-1'),positions:[],fills:[[e('MNQH27'),e('1'),new Date(T).toISOString(),1,1,100,1],[e('MNQH27'),e('2'),new Date(T+5000).toISOString(),-1,1,110,1]]});
- const rows=(await TBLink.normalize(old,specs,3)).rows;
- const out=await run([doc('2026-12-30',[f('1',0,1,1,100),f('2',5,-1,1,110)])],rows);
- assert.equal(out.fresh.length,0);
-});
 test('Waits when fills do not explain the position and recovers after a flat day',async()=>{
  const half=doc('2026-12-30',[f('1',0,1,2,100),f('2',5,-1,1,110)],[]);
  const good=doc('2026-12-31',[f('3',0,-1,1,120,{day:1}),f('4',5,1,1,119,{day:1})],[]);

@@ -15,7 +15,9 @@ Custom indicators need an ATAS plan that allows them (Plus or higher), and some 
 
 - Reads `TradingStatisticsProvider.RawStatistics.MyTrades`: every fill of every account, including stored history. Replay and unnamed accounts are left out.
 - Reads the open position and active stop orders of the instrument of the chart it is on.
-- Uploads per account and trading day (17:00 Chicago) to `users/{uid}/data/tv_*`. Unchanged days are not sent again.
+- Uploads per account and trading day (17:00 Chicago) to `users/{uid}/data/tv_*`. Unchanged days are not sent again. The fields are listed in `FORMAT.md`.
+- Waits until ATAS has finished loading its list of fills, and never replaces a day with fewer fills than it already sent.
+- Only one ATAS window per computer uploads. A second one waits and takes over when the first one closes.
 - Pairs over `127.0.0.1` with a one-time token that is valid for 15 minutes.
 - Keeps the journal sign-in in `%AppData%\TradeBook\atas-link.dat`, encrypted for the Windows user. On a Mac it is a file only the user can read.
 - Writes errors to `%AppData%\TradeBook\atas.log`, without account numbers, prices or sign-in details.

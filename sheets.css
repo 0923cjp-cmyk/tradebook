@@ -70,8 +70,6 @@
  #first-use p{font-size:12px}
  #first-use .glass-glyph{width:43px;height:43px;border-radius:14px}
  #app #first-use .btn{padding-inline:7px;font-size:12px}
- #app .transfer-action span{display:none}
- #app .transfer-action{padding:8px;width:38px}
  #view-trades .topbar-actions{gap:6px}
  .transfer-content{padding:5px 16px 18px}
  #transfer .modal-header{padding:15px 16px 10px}
@@ -107,12 +105,9 @@
 #preview-net b{font-size:13px}
 #preview-net>span{display:flex;align-items:center;gap:7px}
 #preview-rows small{font-variant-numeric:tabular-nums}
-#app #dash-import{white-space:nowrap}
-@media(max-width:660px){#view-dashboard .topbar-actions #dash-import{flex:auto}}
 @media(max-width:361px){
  #view-dashboard .topbar-actions{gap:6px}
  #view-dashboard .topbar-actions .btn{padding-inline:5px!important}
- #dash-import .ico{display:none}
 }
 
 

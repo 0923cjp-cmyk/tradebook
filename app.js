@@ -39,7 +39,7 @@
   };
 
   // Default spec if symbol not recognized
-  function getSpec(symbol, assetType) {
+  function getSpec(symbol, assetType, point) {
     const key = (symbol || '').toUpperCase().replace('/', '');
     if (CONTRACT_SPECS[key]) return CONTRACT_SPECS[key];
     // Defaults by asset type
@@ -48,7 +48,7 @@
       const isJpy = key.includes('JPY');
       return { asset: 'forex', contractSize: 100000, pipSize: isJpy ? 0.01 : 0.0001, name: symbol };
     }
-    if (assetType === 'futures') return { asset: 'futures', contractSize: 1, pipSize: 0.01, name: symbol };
+    if (assetType === 'futures') return { asset: 'futures', contractSize: point > 0 ? +point : 1, pipSize: 0.01, name: symbol };
     if (assetType === 'crypto') return { asset: 'crypto', contractSize: 1, pipSize: 0.01, name: symbol };
     return { asset: 'stock', contractSize: 1, pipSize: 0.01, name: symbol };
   }
@@ -263,7 +263,7 @@
     const entry = Number(trade.entry) || 0;
     const exit = Number(trade.exit) || 0;
     const fee = Number(trade.fee) || 0;
-    const spec = getSpec(trade.symbol, trade.asset);
+    const spec = getSpec(trade.symbol, trade.asset, trade.point);
     const mult = trade.side === 'SHORT' ? -1 : 1;
     // gross pnl in quote currency: price_change * qty * contractSize * direction
     const gross = (exit - entry) * qty * spec.contractSize * mult;
@@ -276,7 +276,7 @@
     const entry = Number(trade.entry) || 0;
     const stop = Number(trade.stop) || 0;
     if (!stop || !entry || !qty) return 0;
-    const spec = getSpec(trade.symbol, trade.asset);
+    const spec = getSpec(trade.symbol, trade.asset, trade.point);
     let riskPerUnit;
     if (trade.side === 'LONG') riskPerUnit = entry - stop;
     else riskPerUnit = stop - entry;
@@ -297,7 +297,7 @@
   // Pips move (for forex). Null if open.
   function computePips(trade) {
     if (!isClosed(trade)) return null;
-    const spec = getSpec(trade.symbol, trade.asset);
+    const spec = getSpec(trade.symbol, trade.asset, trade.point);
     if (spec.asset !== 'forex') return null;
     const entry = Number(trade.entry) || 0;
     const exit = Number(trade.exit) || 0;
@@ -358,7 +358,7 @@
     return window._db.collection('users').doc(currentUser.uid).collection('data').doc('trades');
   }
 
-  let revision, strategyRevision, queue=Promise.resolve(), generation=0, session=null;
+  let revision, strategyRevision, queue=Promise.resolve(), generation=0;
   const problems=new Map();
   let writing=0;
   // False while the journal on screen is the copy saved on this device and the cloud has not confirmed it.
@@ -491,65 +491,7 @@
     if(plans)strategyRevision=plansNext;
   }
 
-  function stopFeed(message) {
-    clearTimeout(session?.timer);
-    session = null;
-    $('sync-info').textContent = message;
-    window.TBPanel?.light('local',false);
-  }
-
-  function parseRow(row, source) {
-    if (!/^sync-[a-f0-9]{64}$/.test(row.id) ||
-        !/^(ES|MES|NQ|MNQ|YM|MYM|RTY|M2K|GC|MGC|SI|CL|MCL|NG)$/.test(row.symbol) ||
-        !new RegExp('^'+row.symbol+'[FGHJKMNQUVXZ][0-9]{1,4}$').test(row.contract) ||
-        !['LONG','SHORT'].includes(row.side) || !Number.isSafeInteger(row.qty) || row.qty<=0 ||
-        ![row.entry,row.exit,row.fee].every(Number.isFinite) || row.entry<=0 || row.exit<=0 ||
-        row.fee<0 || !(Date.parse(row.entryDate)<=Date.parse(row.exitDate))) throw Error('成交格式异常');
-    return {id:row.id, symbol:row.symbol, asset:'futures', side:row.side, qty:row.qty,
-      entry:row.entry, exit:row.exit, fee:row.fee, stop:null, tp:null,
-      entryDate:new Date(row.entryDate).toISOString(), exitDate:new Date(row.exitDate).toISOString(),
-      strategy:'', mood:3, notes:source+' · '+row.contract, contract:row.contract, source, images:[], updatedAt:new Date().toISOString()};
-  }
-
-  async function pollFeed(s) {
-    try {
-      const res = await fetch('http://127.0.0.1:18746/journal', {
-        headers:{Authorization:'Bearer '+s.key}, cache:'no-store', signal:AbortSignal.timeout(12000)
-      });
-      if (!res.ok) throw Error(res.status===401?'配对码错误':'数据已过期，请检查本地程序');
-      const data = await res.json();
-      if (session!==s) return;
-      if (!['Rithmic','Tradovate demo','Tradovate live'].includes(data.source) ||
-          !Number.isSafeInteger(data.pending) || !Array.isArray(data.rows)) throw Error('来源异常');
-      const rows = data.rows.map(r => parseRow(r,data.source));
-      const job = queue.then(async () => {
-        if (session!==s) return;
-        const seen = new Set(trades.map(t=>t.id));
-        const fresh = TBBrokers.merge(trades,{rows:rows.filter(t=>!seen.has(t.id) && seen.add(t.id)),duplicate:0}).fresh;
-        if (fresh.length) {
-          const version = generation;
-          const merged = [...trades, ...fresh];
-          await persist(merged,s.owner,()=>session===s && version===generation);
-          if (version!==generation) {
-            revision = undefined;
-            throw Error('编辑冲突，请导出本地备份后刷新');
-          }
-          if (currentUser.uid===s.owner) { generation++; trades=merged; render(); remember(); }
-        }
-        if (session!==s) return;
-        $('sync-info').textContent = data.source+' · '+new Date().toLocaleTimeString()+
-          ' · 新增 '+fresh.length+' 条 · 未平 '+data.pending+' 手';
-        window.TBPanel?.light('local',true);
-        s.timer = setTimeout(()=>pollFeed(s),60000);
-      });
-      queue = job.catch(()=>{});
-      await job;
-    } catch(e) {
-      if(session===s) stopFeed('暂停 · '+(e instanceof TypeError?'请检查本地程序和浏览器权限':e.message));
-    }
-  }
-
-  let brokerLink,inbox,stopFollow,stopNotes;
+  let inbox,stopFollow,stopNotes;
   function setupFeed() {
     if(!window.TBLink){
       $('btn-sync').onclick=()=>showToast('同步服务未加载，请刷新后重试。','error');
@@ -561,8 +503,9 @@
           if(!active()||firebase.auth().currentUser?.uid!==owner||problems.size)
             throw Error('日志有未完成的更改，请先保存并刷新。');
           const result=await pick(trades);
-          if(!result.fresh.length)return result;
-          const version=generation,merged=trades.concat(result.fresh);
+          const {fresh,revised,gone}=result;
+          if(!fresh.length&&!revised?.size&&!gone?.size)return result;
+          const version=generation,merged=trades.filter(t=>!gone?.has(t.id)).map(t=>revised?.get(t.id)||t).concat(fresh);
           writing++;statusChange();
           try{
             await persist(merged,owner,()=>active()&&version===generation);
@@ -608,17 +551,7 @@
     },()=>{});
     inbox=window.TBInbox?.start({owner:currentUser.uid,store:storage(),specs:CONTRACT_SPECS,
       getTrades:()=>trades,append:addTrades,notify:showToast});
-    brokerLink=TBLink.start({owner:currentUser.uid,specs:CONTRACT_SPECS,append:addTrades,
-      ignored:()=>inbox?.ignored()||[],notify:showToast});
-    $('sync-stop').onclick=()=>stopFeed('已停止');
-    $('sync-start').onclick=()=>{
-      const key=$('sync-key').value.trim();
-      if (!/^[A-Za-z0-9_-]{32}$/.test(key)) { $('sync-info').textContent='请输入完整的 32 位配对码'; return; }
-      $('sync-key').value='';
-      stopFeed('连接中');
-      session={key,owner:currentUser.uid};
-      pollFeed(session);
-    };
+    TBLink.start();
   }
   // ================================================================
   // Strategies Persistence
@@ -669,6 +602,7 @@
   }
   
   function closeStrategyModal() {
+    filingNew='';
     if(planBusy)return;
     $('strategy-modal').classList.remove('open');
     editingStrategyId = null;
@@ -706,9 +640,12 @@
       planBusy=true;modal.inert=true;
       await commitPlan(nextTrades,nextPlans);
       if(renamed&&conditions.strategy===original.name)conditions.strategy=name;
+      const wanted=original?'':filingNew;
       planBusy=false;closeStrategyModal();
       if(!original&&currentView==='strategies')openPlan(data.id);
       showToast(loc('策略已保存','Strategy saved'),'success');
+      // Made while filing a trade: that trade goes straight into it.
+      if(wanted){await fileTrades([wanted],data);if($('detail-modal').classList.contains('open'))openDetail(wanted)}
     }catch(e){showToast(e.message,'error')}
     finally{planBusy=false;modal.inert=false}
   }
@@ -792,7 +729,7 @@
     const {book,loose,spanned}=planBook(),empty=!strategies.length;
     $('playbook').hidden=empty;$('strategies-empty').hidden=!empty;
     if(empty){
-      $('strategies-empty').innerHTML=`${icon('Layers3')}<h2>${loc('还没有策略','No strategies yet','還沒有策略')}</h2><p>${loc('把您的入场规则写成一条策略，再关联已有交易，就能看出哪套打法真正赚钱。','Write down your entry rules as a strategy, then link trades to see which setup really pays.','把您的進場規則寫成一條策略，再關聯已有交易，就能看出哪套打法真正賺錢。')}</p><button class="btn primary" data-saction="create">${icon('Plus')}${loc('新建策略','New strategy','新建策略')}</button>`;
+      $('strategies-empty').innerHTML=`${icon('Layers3')}<h2>${loc('还没有策略','No strategies yet','還沒有策略')}</h2><p>${loc('把您的入场规则写成一条策略，再关联已有交易，就能看出哪套打法真正赚钱。','Write down your entry rules as a strategy, then link trades to see which setup really pays.','把您的進場規則寫成一條策略，再關聯已有交易，就能看出哪套打法真正賺錢。')}</p>${loose.length?`<p><b>${loc(loose.length+' 笔交易待归类','Trades waiting to be filed: '+loose.length,loose.length+' 筆交易待歸類')}</b></p>`:''}<button class="btn primary" data-saction="create">${icon('Plus')}${loc('新建策略','New strategy','新建策略')}</button>`;
       return;
     }
     $('plan-sort-name').textContent=$('plan-sort').selectedOptions[0].text;
@@ -986,18 +923,18 @@
     const list=loose.slice(0,planShown),all=loose.every(t=>planPicked.has(t.id));
     return planBack()+`<section class="tile plan-main plan-filing"><header class="plan-head"><div><h2>${loc('待归类','Not filed yet','待歸類')}</h2><p>${loc('先勾选交易，再点要归入的策略。','Tick trades, then press the strategy they belong to.','先勾選交易，再點要歸入的策略。')}</p></div>
         <div class="plan-tools"><button class="btn" data-pick-all>${all?loc('取消全选','Clear','取消全選'):loc('全选 ','Select all ','全選 ')+(all?'':loose.length)}</button></div></header>
-      <div class="plan-targets" role="group" aria-label="${loc('归入策略','File under','歸入策略')}">${[...book].sort((a,b)=>a.i-b.i).map(b=>`<button style="--c:${b.color}" data-file-to="${escapeHtml(b.s.id)}" ${planPicked.size?'':'disabled'}><i></i>${escapeHtml(b.s.name)}</button>`).join('')}</div>
+      <div class="plan-targets" role="group" aria-label="${loc('归入策略','File under','歸入策略')}">${[...book].sort((a,b)=>a.i-b.i).map(b=>`<button style="--c:${b.color}" data-file-to="${escapeHtml(b.s.id)}" ${planPicked.size?'':'disabled'}><i></i>${escapeHtml(b.s.name)}</button>`).join('')}<button class="plan-new" data-saction="create">${icon('Plus')}${loc('新建策略','New strategy','新建策略')}</button></div>
       <div class="plan-pick">${list.map(tr=>`<label><input type="checkbox" value="${escapeHtml(tr.id)}" ${planPicked.has(tr.id)?'checked':''}>${compactRow(tr).replace('<button','<div').replace('</button>','</div>').replace(/ data-trade="[^"]*"/,'')}</label>`).join('')}</div>
       ${loose.length>list.length?`<button class="btn plan-more-rows" data-more-rows>${loc(`再显示 ${Math.min(80,loose.length-list.length)} 笔`,`Show ${Math.min(80,loose.length-list.length)} more`,`再顯示 ${Math.min(80,loose.length-list.length)} 筆`)}</button>`:''}</section>`;
   }
   async function fileTrades(ids,s){
-    if(planBusy||!ids.length||!s)return;
+    if(planBusy||!ids.length)return;
     const chosen=new Set(ids),page=$('playbook');
     try{
       planBusy=true;page.inert=true;
-      await commitPlan(trades.map(t=>chosen.has(t.id)?{...t,strategy:s.name,strategyId:s.id,updatedAt:new Date().toISOString()}:t),strategies);
+      await commitPlan(trades.map(t=>chosen.has(t.id)?{...t,strategy:s?.name||'',strategyId:s?.id||'',updatedAt:new Date().toISOString()}:t),strategies);
       chosen.forEach(id=>planPicked.delete(id));
-      showToast(loc(`已归入 ${s.name} · ${countText(ids.length)}`,`Filed under ${s.name} · ${countText(ids.length)}`,`已歸入 ${s.name} · ${countText(ids.length)}`),'success');
+      showToast(!s?loc('已移回待归类','Back to not filed','已移回待歸類'):loc(`已归入 ${s.name} · ${countText(ids.length)}`,`Filed under ${s.name} · ${countText(ids.length)}`,`已歸入 ${s.name} · ${countText(ids.length)}`),'success');
     }catch(e){showToast(e.message,'error')}
     finally{planBusy=false;page.inert=false}
   }
@@ -1961,7 +1898,7 @@
     TBMotion.roll(net,valid?s.total:NaN,v=>{const text=Number.isFinite(v)?money(v):'—';net.style.setProperty('--n',Math.max(final,text.length));return text});
     $('net-value').className='net-value '+(s.total<-.0001?'drop':'');
     const streak=s.currentStreak;
-    $('net-note').textContent=!valid?loc('导入或同步后，这里显示您的累计盈亏','Import or sync trades to see your result','匯入或同步後，這裡顯示您的累計盈虧'):
+    $('net-note').textContent=!valid?loc('同步或新建交易后，这里显示您的累计盈亏','Your running P&L appears here once trades are in','同步或新建交易後，這裡顯示您的累計盈虧'):
       loc(`${s.count} 笔已平仓，${s.tradingDays} 个交易日`,`${s.count} closed trades over ${s.tradingDays} days`,`${s.count} 筆已平倉，${s.tradingDays} 個交易日`)+
       (Math.abs(streak)>1?loc(`，目前连${streak>0?'胜':'亏'} ${Math.abs(streak)} 笔`,`, ${Math.abs(streak)} ${streak>0?'wins':'losses'} in a row`,`，目前連${streak>0?'勝':'虧'} ${Math.abs(streak)} 筆`):'');
     $('metrics').innerHTML=metrics.slice(1).map(([name,value,sub,graphic],i)=>`<article class="tile kpi t${i}">
@@ -2344,6 +2281,7 @@
     const titles={
       settings:loc('数据与设置','Preferences','資料與設定'),filter:loc('筛选总览','Filter dashboard','篩選總覽'),
       wipe:loc('清除数据','Erase data','清除資料'),
+      file:loc('归入策略','File under','歸入策略'),
       score:loc('评分详情','Score details','評分詳情'),econ:loc('财经日历','Market events','財經日曆')
     };
     if(name==='filter'){
@@ -2410,7 +2348,6 @@
       if(e.clientX<bounds.left||e.clientX>bounds.right||e.clientY<bounds.top||e.clientY>bounds.bottom)utility.close();
     };
     document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNav()});
-    $('dash-import').onclick=()=>$('btn-import').click();
     $('btn-sync').addEventListener('click',closeNav);
     $('range').onchange=()=>{miniMonth=weekAt=null;overview()};
     $('reset-dash').onclick=()=>{conditions={};miniMonth=weekAt=null;utility.close();overview()};
@@ -2430,8 +2367,15 @@
       if(btn.closest('[data-sheet="settings"]') && !btn.hasAttribute('data-lang-btn'))utility.close();
       if(d.task==='signout')signOutUser();
       if(d.task==='add')openTradeModal();
-      if(d.task==='import')$('btn-import').click();
+      if(d.task==='connect')$('btn-sync').click();
       if(d.pop)openSheet(d.pop);
+      if(d.filed!==undefined){looseOnly=d.filed==='loose';renderTrades()}
+      if(d.fileOne)return openFiling(d.fileOne);
+      if('fileNew' in d){utility.close();openStrategyModal();filingNew=filing;return}
+      if('filePlan' in d){
+        const s=strategies.find(s=>s.id===d.filePlan)||null,id=filing;
+        fileTrades([id],s).then(()=>{utility.close();if($('detail-modal').classList.contains('open'))openDetail(id)});
+      }
       if(d.mode){mode=d.mode;drawPerformance()}
       if(d.shift){
         miniMonth=+d.shift?new Date(miniMonth.getFullYear(),miniMonth.getMonth()+Number(d.shift),1):calendarDate();
@@ -2489,6 +2433,7 @@
     const sort = $('filter-sort')?.value || 'date-desc';
 
     let list = trades.filter(t => {
+      if (looseOnly && resolvePlan(t)) return false;
       if (side && t.side !== side) return false;
       if (asset && t.asset !== asset) return false;
       if (search) {
@@ -2520,6 +2465,37 @@
     return list;
   }
 
+  // The same choice as on the strategy page: everything, or only what still needs a strategy.
+  let looseOnly=false;
+  function drawFiled(){
+    const waiting=trades.reduce((n,tr)=>n+!resolvePlan(tr),0);
+    if(!waiting)looseOnly=false;
+    for(const b of $$('[data-filed]'))b.setAttribute('aria-pressed',(b.dataset.filed==='loose')===looseOnly);
+    $('filed-count').textContent=waiting||'';$('filter-filed').hidden=!waiting;
+    TBMotion.slide($('filter-filed'));
+  }
+  // How many trades wait for a strategy, beside the menu entry where they are filed.
+  function countLoose(){
+    const n=trades.reduce((n,tr)=>n+!resolvePlan(tr),0),mark=$('loose-count');
+    mark.hidden=!n;mark.textContent=n>99?'99+':n;
+    mark.title=loc(n+' 笔待归类',n+' not filed yet',n+' 筆待歸類');
+  }
+  // Pick a strategy for one trade, from the list or from its details.
+  let filing='',filingNew='';
+  function openFiling(id){
+    const tr=trades.find(t=>String(t.id)===String(id));if(!tr)return;
+    filing=id;
+    const now=resolvePlan(tr),colors=planColors(),p=computePnL(tr);
+    $('file-trade').innerHTML=`${symbolIcon(tr.symbol,34)}<div><b>${escapeHtml(tr.symbol)} ${sideText(tr)} ${escapeHtml(tr.qty)}</b><small>${fmtDate(when(tr))}</small></div><strong class="${tone(p)}">${p===null?'':money(p)}</strong>`;
+    $('file-list').innerHTML=strategies.map(s=>`<button data-file-plan="${escapeHtml(s.id)}" aria-current="${s===now}" style="--c:${colors.get(s)}"><i></i><span>${escapeHtml(s.name)}</span>${s===now?icon('Check'):''}</button>`).join('')+
+      (now?`<button data-file-plan="" class="quiet"><i></i><span>${loc('移回待归类','Back to not filed','移回待歸類')}</span></button>`:'')+
+      `<button data-file-new class="quiet"><i></i><span>${loc('新建策略','New strategy','新建策略')}</span></button>`;
+    openSheet('file');
+  }
+  const fileChip=tr=>{
+    const s=resolvePlan(tr);
+    return `<button class="file-chip ${s?'':'loose'}" data-file-one="${escapeHtml(tr.id)}" ${s?`style="--c:${planColors().get(s)}"`:''} title="${loc('选择策略','Pick a strategy','選擇策略')}">${s?escapeHtml(s.name):loc('待归类','Not filed','待歸類')}</button>`;
+  };
   // Long journals are drawn a screen or two at a time; the rest follows as the reader scrolls.
   let tradeList=[], rowsShown=0, rowsKey='';
   const rowsEnd=$('rows-end');
@@ -2545,6 +2521,7 @@
   }
   function renderTrades() {
     const tbody = $('trades-tbody');
+    drawFiled();
     const list = getFilteredTrades();
     $('trades-subtitle').textContent = loc('当前 '+countText(list.length)+' / 共 '+countText(trades.length),list.length+' of '+trades.length+' trades','目前 '+countText(list.length)+' / 共 '+countText(trades.length));
     const s=calcStats(list.filter(isClosed));
@@ -2560,7 +2537,7 @@
       return;
     }
     // After an edit the same rows stay on the page, so the reader keeps their place.
-    const key=Array.from($$('#view-trades .filters :is(input,select)'),el=>el.value).join('|');
+    const key=Array.from($$('#view-trades .filters :is(input,select)'),el=>el.value).join('|')+looseOnly;
     const count=key===rowsKey?Math.max(40,rowsShown):40;
     rowsKey=key;tradeList=list;rowsShown=0;
     dayTotals=$('filter-sort').value.startsWith('date')?daily(list):null;
@@ -2580,7 +2557,7 @@
         <td>
           <div style="display:flex;align-items:center;gap:10px;">
             ${symbolIcon(t.symbol, 26)}
-            <span class="symbol">${escapeHtml(t.symbol)}</span>
+            <span class="symbol">${escapeHtml(t.symbol)}${fileChip(t)}</span>
           </div>
         </td>
         <td><span class="side-badge ${t.side === 'LONG' ? 'long' : 'short'}">${sideText(t)}</span></td>
@@ -2850,6 +2827,7 @@
   // Main render
   // ================================================================
   function render() {
+    countLoose();
     paint();
     drawn[currentView]=inputsOf(currentView);
     refreshDay();
@@ -3302,7 +3280,7 @@
     const fields=[
       [t('th.entry'),num(tr.entry)],[t('th.exit'),num(tr.exit)],[t('th.size'),num(tr.qty)],
       [t('th.stop'),num(tr.stop)],[loc('入场时段','Entry session','進場時段'),TBClock.label(TBClock.session(tr.entryDate)?.key,loc)],[loc('手续费','Fees','手續費'),fmtMoney(+tr.fee||0)],
-      [loc('风险金额','Risk','風險金額'),risk?fmtMoney(risk):'—'],[loc('策略','Strategy'),planName(tr)||'—'],[loc('情绪','Mood','情緒'),mood[tr.mood]||'—']
+      [loc('风险金额','Risk','風險金額'),risk?fmtMoney(risk):'—'],[loc('策略','Strategy'),fileChip(tr),true],[loc('情绪','Mood','情緒'),mood[tr.mood]||'—']
     ];
     if(tr.source)fields.push([loc('来源','Source','來源'),tr.source]);
     if(tr.account)fields.push([loc('账户','Account','帳戶'),tr.account]);
@@ -3315,7 +3293,7 @@
       <div><strong class="${tone(pnl)}">${pnl===null?t('result.open'):money(pnl)}</strong><small>${fmtR(r)}</small></div>
       </div>
       <div class="time-line"><span>${loc('入场 · UTC+8','Entry · UTC+8','進場 · UTC+8')}<b>${fmtDate(tr.entryDate)}</b></span>${icon('ArrowRight')}<span>${loc('出场','Exit','出場')}<b>${isClosed(tr)?fmtDate(tr.exitDate):'—'}</b></span></div>
-      <div class="trade-fields">${fields.map(([label,value])=>`<div>${label}<b>${escapeHtml(value)}</b></div>`).join('')}</div>
+      <div class="trade-fields">${fields.map(([label,value,html])=>`<div>${label}<b>${html?value:escapeHtml(value)}</b></div>`).join('')}</div>
       ${tr.notes?`<div class="trade-note"><b>${loc('复盘笔记','Notes','複盤筆記')}</b><p>${escapeHtml(tr.notes)}</p></div>`:''}
       <div class="trade-images">${images.map(src=>`<img src="${escapeHtml(src)}" alt="交易截图" data-zoom>`).join('')}</div>`;
     $('detail-edit').dataset.editId=$('detail-delete').dataset.id=id;
@@ -3481,7 +3459,6 @@
           p.replace=false;$('confirm-wrap').hidden=false;apply.textContent='确认替换并恢复';
           return;
         }
-        if(session)stopFeed('已暂停同步，请在导入后重新连接');
         status('正在保存并核对云端版本…');
         const next=p.b?p.rows:trades.concat(p.rows);
         const active=()=>p.version===generation&&p.owner===currentUser.uid&&plan===p&&!problems.size;
@@ -3554,7 +3531,6 @@
         const plan=armed,erasePlans=plans.checked;
         const active=()=>plan===armed&&plan.version===generation&&plan.owner===currentUser.uid&&!problems.size;
         say(loc('正在清除…','Erasing…','正在清除…'));
-        if(session)stopFeed('已暂停同步');
         // Uploads from the computer that are already journalled must not bring the trades back.
         inbox?.forget(trades.map(tr=>tr.id));
         if(!demo)await enqueue(null,async()=>{
@@ -3705,6 +3681,7 @@
 
     // Row actions
     $('trades-tbody').addEventListener('click', async (e) => {
+      if(e.target.closest('[data-file-one]'))return;
       const btn = e.target.closest('[data-action]') || e.target.closest('tr')?.querySelector('[data-action="view"]');
       if (!btn) return;
       const action = btn.dataset.action;
@@ -4160,7 +4137,7 @@
     firebase.initializeApp(config);
     const auth=firebase.auth();
     window._db=firebase.firestore();
-    window.signOutUser=async()=>{inbox?.stop();stopFollow?.();stopNotes?.();brokerLink?.pause();if(location.origin==='https://tradebook-journal-d5n.pages.dev')try{await fetch('/api/broker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'exit'}),signal:AbortSignal.timeout(3000)})}catch{}
+    window.signOutUser=async()=>{inbox?.stop();stopFollow?.();stopNotes?.();
       await forget();
       return auth.signOut().then(()=>location.reload()).catch(()=>showToast(loc('退出失败，请重试','Unable to sign out'),'error'));};
     loginButton.onclick=()=>{
