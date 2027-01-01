@@ -16,6 +16,8 @@
     if(instant==null||instant==='')return '';
     const d=new Date(instant);
     if(!Number.isFinite(+d))return '';
+    // Beijing has kept UTC+8 all year since 1992, so plain arithmetic is exact and far quicker than Intl.
+    if(+d>=694224000000&&+d<4102444800000)return new Date(+d+288e5).toISOString().slice(0,16);
     const p=parts(bj,d);
     return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
   }
@@ -40,9 +42,18 @@
     });
     return keys.map((key,i)=>({key,start:times[i],end:times[i+1],range:times[i]+'–'+times[i+1]}));
   }
+  const known=new Map();
   function session(instant) {
     const d=new Date(instant);
     if(instant==null||!Number.isFinite(+d))return null;
+    const minute=Math.floor(+d/60000);
+    if(!known.has(minute)){
+      if(known.size>20000)known.clear();
+      known.set(minute,sessionAt(d));
+    }
+    return {...known.get(minute)};
+  }
+  function sessionAt(d) {
     const p=parts(chicago,d),m=(+p.hour%24)*60+Number(p.minute);
     const dst=(d.getUTCHours()*60+d.getUTCMinutes()-m+1440)%1440===300;
     const weekend=p.weekday==='Sat'||(p.weekday==='Fri'&&m>=edges[3])||(p.weekday==='Sun'&&m<edges[0]);

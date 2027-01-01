@@ -2,6 +2,7 @@
 function plotJournalChart(host, {labels, series, bars, empty, format, compact, escape, onPick}) {
   const width = host.clientWidth, height = host.clientHeight;
   if (!width || !height) return;
+  host.drawnSize = width+'x'+height;
   host.onpointermove = host.onpointerleave = host.onclick = host.onkeydown = null;
   if (!labels.length || !series.length) {
     host.innerHTML = '<div class="zero-plot">'+empty+'</div>';
@@ -57,7 +58,9 @@ function plotJournalChart(host, {labels, series, bars, empty, format, compact, e
   const cursor = host.querySelector('.cursor'), tip = host.querySelector('.plot-tip');
   let idx = -1;
   function inspect(i) {
-    idx = Math.max(0, Math.min(n-1,i));
+    i = Math.max(0, Math.min(n-1,i));
+    if (i === idx) return;
+    idx = i;
     const pos = x(idx);
     let html = '<path d="M'+pos+' '+top+' V'+bottom+'" stroke="var(--text-3)" stroke-dasharray="4 4"/>';
     let message = '<small>'+escape(labels[idx].full)+'</small>';
@@ -69,14 +72,17 @@ function plotJournalChart(host, {labels, series, bars, empty, format, compact, e
     cursor.innerHTML = html;
     tip.innerHTML = message;
     tip.hidden = false;
-    tip.style.left = Math.max(0,(pos+tip.offsetWidth+14<=width ? pos+14 : pos-tip.offsetWidth-14))+'px';
+    const room = tip.offsetWidth;
+    tip.style.transform = 'translateX('+Math.max(0,pos+room+14<=width ? pos+14 : pos-room-14)+'px)';
   }
-  function clear() {idx=-1;cursor.innerHTML='';tip.hidden=true}
+  let frame = 0;
+  function clear() {cancelAnimationFrame(frame);frame=0;idx=-1;cursor.innerHTML='';tip.hidden=true}
   function indexAt(e) {
     const px = e.clientX-host.getBoundingClientRect().left-left;
     return Math.round(px/gap-(bars?.5:0));
   }
-  host.onpointermove = e => inspect(indexAt(e));
+  // At most one redraw per frame, however fast the pointer moves.
+  host.onpointermove = e => {if (!frame) frame = requestAnimationFrame(() => {frame=0;inspect(indexAt(e))})};
   host.onpointerleave = host.onblur = clear;
   host.onkeydown = e => {
     if (e.key==='Escape') clear();
