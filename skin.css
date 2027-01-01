@@ -99,7 +99,7 @@ html{scrollbar-color:var(--fill-strong) transparent}
 [data-theme=light] .topbar-actions .btn:not(.primary),[data-theme=light] .page-header .btn:not(.primary){box-shadow:0 0 0 .5px #0000000d,0 3px 14px #0000000d!important}
 .topbar-actions .btn:hover{background:var(--bg-1)!important}
 .topbar-actions .btn .ico:first-child{color:var(--accent)}
-:is(#app,.modal-backdrop,dialog) .btn.primary,#sync-box :is(#sync-start,.btn.primary){background:var(--accent)!important;color:#fff!important;border:0;box-shadow:none!important}
+:is(#app,.modal-backdrop,dialog) .btn.primary,#sync-box .btn.primary{background:var(--accent)!important;color:#fff!important;border:0;box-shadow:none!important}
 :is(#app,.modal-backdrop,dialog) .btn.primary:hover:not(:disabled){background:var(--accent-hover)!important}
 #app .btn.primary .ico{color:inherit;width:18px;height:18px;stroke-width:2.4}
 :is(#app,.modal-backdrop,dialog) :is(.btn,.dock-add,.icon-btn,.plain):active:not(:disabled),.ls-btn:active{transform:scale(.96)}
@@ -679,13 +679,10 @@ dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#0
 #sync-box :is(p,ol){font-size:15px}#sync-box summary{font-size:15px;color:var(--link)}
 #sync-box :is(.form-input,.form-select){min-height:50px}
 #sync-box .btn{min-height:50px;font-size:16px}
-#sync-box :is(#link-metrics,.auto-numbers,#link-info,.auto-info,.account-row){background:var(--cell)}
+#sync-box :is(.auto-numbers,.auto-info,.account-row){background:var(--cell)}
 .account-row input,.consent input,#plan-items input{accent-color:var(--accent)}
-#sync-box .firm{border:0;background:var(--cell);border-radius:18px;padding:13px 14px;min-height:66px}
-#sync-box .firm:hover{background:var(--cell)!important;box-shadow:0 0 0 2px var(--accent)}
-#sync-box .firm i{background:var(--accent-soft)!important;color:var(--link);border-radius:10px;width:38px;height:38px}
 .firm b{font-size:15px;overflow-wrap:anywhere}
-#sync-box{width:min(500px,94vw)}#sync-box .firm small{font-size:12.5px}
+#sync-box{width:min(500px,94vw)}
 .auto-numbers b{font-weight:700;font-size:25px}
 @media(prefers-reduced-motion:no-preference){
   :root{--away:translateY(44px) scale(.97)}
@@ -772,7 +769,7 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
 }
 @media(min-width:1280px){
   #trades-table{table-layout:fixed}
-  #trades-table th:nth-child(1){width:17%}#trades-table th:nth-child(2){width:10%}#trades-table th:nth-child(3){width:8%}
+  #trades-table th:nth-child(1){width:16%}#trades-table th:nth-child(2){width:14.5%}#trades-table th:nth-child(3){width:7.5%}
   #trades-table th:nth-child(4){width:5%}#trades-table th:nth-child(5){width:10.5%}#trades-table th:nth-child(6){width:8.5%}
   #trades-table th:nth-child(7){width:10.5%}#trades-table th:nth-child(8){width:6%}#trades-table th:nth-child(9){width:10%}
   #trades-table .row-actions{justify-content:flex-end;gap:0}
@@ -864,7 +861,6 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
   #app .session-card,#app .session-card.best{border-left:0;border-top:.5px solid var(--border-strong);padding:18px 20px}
   #app .session-card:first-child{border-top:0}
   .panel-header{padding:18px 20px 0}.panel-body{padding:16px 20px 20px}
-  #app .transfer-action{width:44px;padding:0}#app .transfer-action span{display:none}
 
   /* sheets float clear of the screen edge */
   .modal-backdrop{align-items:flex-end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
@@ -966,9 +962,8 @@ dialog.sheet:not([open]),.modal-backdrop:not(.open){pointer-events:none}
   /* Overview: title and its two choices share one line */
   #view-dashboard .topbar{flex-direction:row;align-items:center;flex-wrap:nowrap;gap:10px}
   #view-dashboard .topbar-actions{width:auto;flex:none;justify-content:flex-end;gap:8px}
-  #view-dashboard .topbar-actions :is(.btn,#dash-import){flex:none}
+  #view-dashboard .topbar-actions .btn{flex:none}
   #view-dashboard .topbar-actions .btn{min-height:42px}
-  #view-dashboard #dash-import{display:none}
   #screen{width:42px;padding:0!important;position:relative}
   #screen [data-label],#screen [data-i18n]{display:none}
   #screen .ico{margin:0}

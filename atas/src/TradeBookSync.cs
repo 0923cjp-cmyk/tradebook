@@ -131,7 +131,7 @@ namespace TradeBook.Atas
     {
         public string Account, Contract, Id, Day; public DateTime Utc; public int Sign, Qty; public decimal Price, Fee;
         public string Key => "x" + Words.Hash(Contract + "\n" + Id)[..32];
-        // boot|time|sign|qty|price|fee|contract|id, the same shape as the NinjaTrader add-on.
+        // atas|time|sign|qty|price|fee|contract|id. Times are UTC, the sign is 1 for a buy and -1 for a sell.
         public string Value => string.Join("|", "atas", Words.Time(Utc), Words.Of(Sign), Words.Of(Qty), Words.Of(Price), Words.Of(Fee), Contract, Id);
     }
 
@@ -139,6 +139,18 @@ namespace TradeBook.Atas
     {
         public string Account, Contract, Key, Day; public DateTime Utc; public int Sign; public decimal Qty, Price; public bool Sent;
         public string Value => string.Join("|", Words.Time(Utc), Words.Of(Sign), Words.Of(Qty), Words.Of(Price), Contract);
+    }
+
+    // What ATAS itself counts as closed on a day. The journal compares its own result with it.
+    internal sealed class Closed { public string Account, Contract, Day; public decimal Lots, Points; }
+    internal sealed class Unit { public decimal Tick, Cost; public string Currency; }
+
+    // The journal's servers also tell the time, so a computer clock that is off does not move a trade to another day.
+    internal static class Clock
+    {
+        private static TimeSpan _skew;
+        public static DateTime Now => DateTime.UtcNow + _skew;
+        public static void Learn(DateTimeOffset? server) { if (server is { } at) { var d = at.UtcDateTime - DateTime.UtcNow; _skew = d.Duration() > TimeSpan.FromSeconds(3) ? d : TimeSpan.Zero; } }
     }
 
     internal static class Words
@@ -198,7 +210,7 @@ namespace TradeBook.Atas
         public static string Contract(object item)
         {
             var security = Api.Get(item, "Security");
-            foreach (var raw in new[] { Api.Text(item, "SecurityId"), Api.Text(security, "Code"), Api.Text(security, "SecurityId"), Api.Text(security, "Instrument") })
+            foreach (var raw in new[] { Api.Text(item, "SecurityId"), Api.Text(item, "SecurityCode"), Api.Text(security, "Code"), Api.Text(security, "SecurityId"), Api.Text(security, "Instrument") })
             {
                 var code = raw.Split('@')[0].Trim().ToUpperInvariant();
                 if (Future.IsMatch(code)) return code;
@@ -220,7 +232,7 @@ namespace TradeBook.Atas
         public static List<Fill> Fills(object source, DateTime now)
         {
             var rows = Api.Copy(Api.Get(source, "MyTrades"));
-            if (!LocalTimes && rows.Any(t => Api.Get(t, "Time") is DateTime { Kind: DateTimeKind.Unspecified } at && at > now.AddMinutes(20) && at < now.AddHours(15))) LocalTimes = true;
+            if (!LocalTimes && rows.Any(t => Api.Get(t, "Time") is DateTime { Kind: DateTimeKind.Unspecified } at && at > now.AddMinutes(45) && at < now.AddHours(15))) LocalTimes = true;
             var fills = new List<Fill>(); var unnamed = new Dictionary<string, int>();
             foreach (var t in rows)
             {
@@ -240,7 +252,41 @@ namespace TradeBook.Atas
                 fill.Day = Words.TradeDay(fill.Utc);
                 fills.Add(fill);
             }
-            return fills;
+            // One number may stand for several executions of an order. They only count as the same fill when everything else is equal too.
+            var unique = new List<Fill>(fills.Count);
+            foreach (var same in fills.GroupBy(f => (f.Account, f.Contract, f.Id)))
+            {
+                var parts = same.GroupBy(f => (f.Utc, f.Sign, f.Qty, f.Price)).Select(g => g.OrderByDescending(f => f.Fee).First()).OrderBy(f => f.Utc).ThenBy(f => f.Price).ThenBy(f => f.Qty).ToList();
+                for (var i = 1; i < parts.Count; i++) parts[i].Id += "~" + i;
+                unique.AddRange(parts);
+            }
+            return unique;
+        }
+        // Round trips as ATAS matched them. A trade whose beginning or end ATAS does not know is left out.
+        public static List<Closed> Trips(object source)
+        {
+            var list = new List<Closed>();
+            foreach (var t in Api.Copy(Api.Get(source, "HistoryMyTrades")))
+            {
+                var account = Account(t); var contract = Contract(t);
+                decimal open = Api.Number(t, "OpenPrice") ?? 0, close = Api.Number(t, "ClosePrice") ?? 0, lots = Api.Number(t, "OpenVolume") ?? 0;
+                if (Practice(account) || contract == null || open <= 0 || close <= 0 || lots == 0 || Api.Get(t, "CloseTime") is not DateTime at || at.Year < 2000) continue;
+                list.Add(new Closed { Account = account, Contract = contract, Day = Words.TradeDay(Utc(at)), Lots = Math.Abs(lots), Points = (close - open) * lots });
+            }
+            return list;
+        }
+        // The value of one tick, so the journal can price a contract that is not in its own table.
+        public static Dictionary<string, Unit> Units(IEnumerable<object> items)
+        {
+            var units = new Dictionary<string, Unit>();
+            foreach (var item in items)
+            {
+                var security = Api.Get(item, "Security"); if (security == null) continue;
+                var contract = Contract(item); if (contract == null || units.ContainsKey(contract)) continue;
+                decimal tick = Api.Number(security, "TickSize") ?? 0, cost = Api.Number(security, "TickCost") ?? 0;
+                if (tick > 0 && cost > 0 && Api.Get(security, "IsInverseFutures") is not true) units[contract] = new Unit { Tick = tick, Cost = cost, Currency = Api.Text(security, "QuoteCurrency").ToUpperInvariant() };
+            }
+            return units;
         }
         // The stop that protected a position, as it was first placed. Later moves are not taken, so R keeps the planned risk.
         public static IEnumerable<Stop> Stops(IEnumerable<object> orders, DateTime now)
@@ -263,7 +309,8 @@ namespace TradeBook.Atas
     internal static class Hub
     {
         internal static string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TradeBook");
-        internal static int Pace = 3000;
+        // Looks every second. Fills that arrive in a burst are taken once the list is quiet; right after the start ATAS may still be loading, so that takes longer.
+        internal static int Pace = 1000, Calm = 2000, Warm = 8000, Burst = 15000;
         internal static Action<string> Browse = url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
         private static readonly object Gate = new();
         private static readonly List<TradeBookSync> Charts = new();
@@ -273,6 +320,7 @@ namespace TradeBook.Atas
         private static bool _offered;
         private static Pairing _pairing;
         private static volatile Cloud _cloud;
+        private static FileStream _turn;
         private static (string, Light) _status = ("正在启动", Light.Off);
         public static (string, Light) Status { get { lock (Gate) return _status; } }
 
@@ -313,7 +361,7 @@ namespace TradeBook.Atas
 
         private static List<(string Name, int Fills, string Last)> Accounts()
         {
-            var fills = Reader.Fills(Source() ?? throw new InvalidOperationException("ATAS 还没有准备好成交数据。"), DateTime.UtcNow);
+            var fills = Reader.Fills(Source() ?? throw new InvalidOperationException("ATAS 还没有准备好成交数据。"), Clock.Now);
             var list = fills.GroupBy(f => f.Account).Select(g => (g.Key, g.Count(), g.Max(f => f.Day))).OrderByDescending(a => a.Item3, StringComparer.Ordinal).ToList();
             foreach (var chart in Open())
             {
@@ -322,31 +370,38 @@ namespace TradeBook.Atas
             }
             return list;
         }
+        // ATAS and ATAS X, or two windows of them, must not write the same record in turn. The first one holds this file while it runs.
+        private static bool MyTurn()
+        {
+            if (_turn != null) return true;
+            try { Directory.CreateDirectory(Folder); _turn = new FileStream(Path.Combine(Folder, "atas.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); return true; }
+            catch (IOException) { return false; }
+        }
         internal static object Source() => Open().Select(c => Reader.Source(Api.Get(c, "TradingStatisticsProvider"))).FirstOrDefault(s => s != null);
 
         private static void Run()
         {
-            _cloud ??= Cloud.Load();
-            if (_cloud != null) _offered = true;
             while (true)
             {
                 lock (Gate)
                     // Reloading a chart removes the indicator and adds it again, so the worker waits before it leaves.
-                    if (Charts.Count == 0 && DateTime.UtcNow - _alone > TimeSpan.FromSeconds(60)) { _pairing?.Dispose(); _worker = null; return; }
+                    if (Charts.Count == 0 && DateTime.UtcNow - _alone > TimeSpan.FromSeconds(60)) { _pairing?.Dispose(); _turn?.Dispose(); _turn = null; _worker = null; return; }
                 var wait = Pace; var cloud = _cloud;
                 try
                 {
-                    if (cloud == null)
+                    if (!MyTurn()) { Say("另一个 ATAS 正在同步，这里待命", Light.Busy); wait = Pace * 5; }
+                    else if (cloud == null && Cloud.Load() is { } saved) { _offered = true; lock (Gate) _cloud ??= saved; wait = 0; }
+                    else if (cloud == null)
                     {
                         if (!_offered && Source() != null) Connect();
                         else if (_pairing is { Done: true } && Status.Item2 == Light.Busy) Say("未连接，可在指标设置里勾选「连接」", Light.Off);
                     }
                     else if (Open().Count > 0) cloud.Cycle();
                 }
-                catch (Rejected e) { cloud.Forget(); _cloud = null; Say(e.Message, Light.Bad); }
-                catch (HttpRequestException e) { Log(e); wait = Pace * 10; Say(e.StatusCode == HttpStatusCode.Forbidden ? "日志拒绝写入，请重新连接" : "网络不通，稍后自动重试", Light.Bad); }
-                catch (OperationCanceledException) { wait = Pace * 10; Say("网络太慢，稍后自动重试", Light.Bad); }
-                catch (Exception e) { Log(e); wait = Pace * 5; Say("读取成交出错，正在重试", Light.Bad); }
+                catch (Rejected e) { cloud.Forget(); lock (Gate) if (_cloud == cloud) _cloud = null; Say(e.Message, Light.Bad); }
+                catch (HttpRequestException e) { Log(e); wait = Pace * 20; Say(e is Reply { Code: "PERMISSION_DENIED" } ? "日志拒绝写入，请重新连接" : "网络不通，稍后自动重试", Light.Bad); }
+                catch (OperationCanceledException) { wait = Pace * 20; Say("网络太慢，稍后自动重试", Light.Bad); }
+                catch (Exception e) { Log(e); wait = Pace * 10; Say("读取成交出错，正在重试", Light.Bad); }
                 Wake.WaitOne(wait);
             }
         }
@@ -365,6 +420,12 @@ namespace TradeBook.Atas
     }
 
     internal sealed class Rejected : Exception { public Rejected(string m) : base(m) { } }
+    // An answer that is not a success. Code is only set when it really came from the journal's server, not from a proxy or a hotel login page.
+    internal sealed class Reply : HttpRequestException
+    {
+        public string Code { get; }
+        public Reply(HttpStatusCode status, string code) : base("HTTP " + (int)status + " " + code, null, status) { Code = code; }
+    }
 
     /* ---------------- the journal ---------------- */
 
@@ -378,11 +439,14 @@ namespace TradeBook.Atas
         private readonly string _uid, _device, _from;
         private readonly HashSet<string> _skip;
         private string _refresh, _access;
-        private DateTime _accessUntil, _checked, _full;
-        private int _count = -1;
-        private bool _left;
+        private DateTime _accessUntil, _checked, _full, _moved, _first;
+        private (int, int) _seen = (-1, -1);
+        private bool _left, _warm;
         private List<Fill> _fills = new();
-        private readonly Dictionary<string, string> _sent = new();
+        private Dictionary<(string, string, string), (decimal Lots, decimal Points, int Trips)> _trips = new();
+        private Dictionary<string, Unit> _units = new();
+        private readonly Dictionary<string, (string Mark, int Count)> _sent = new();
+        private readonly Dictionary<string, string> _refused = new();
         private readonly Dictionary<string, Stop> _stops = new();
         private readonly Dictionary<string, int> _odd = new();
 
@@ -392,7 +456,7 @@ namespace TradeBook.Atas
             try
             {
                 var lines = File.ReadAllLines(Ledger);
-                if (lines.Length > 0 && lines[0] == device) foreach (var l in lines.Skip(1)) { var p = l.Split('\t'); if (p.Length == 2) _sent[p[0]] = p[1]; }
+                if (lines.Length > 0 && lines[0] == device) foreach (var l in lines.Skip(1)) { var p = l.Split('\t'); if (p.Length >= 2) _sent[p[0]] = (p[1], p.Length > 2 && int.TryParse(p[2], out var n) ? n : 0); }
             }
             catch { }
         }
@@ -417,7 +481,7 @@ namespace TradeBook.Atas
             Directory.CreateDirectory(Hub.Folder);
             Replace(Secret, Vault.Close(Json.Bytes(Json.Of(("uid", _uid), ("refresh", _refresh), ("device", _device), ("from", _from), ("times", Reader.LocalTimes ? "local" : "utc"), ("skip", _skip.ToList())))));
         }
-        private void SaveLedger() { try { Replace(Ledger, Encoding.UTF8.GetBytes(_device + "\n" + string.Join("\n", _sent.Select(p => p.Key + "\t" + p.Value)))); } catch (Exception e) { Hub.Log(e); } }
+        private void SaveLedger() { try { Replace(Ledger, Encoding.UTF8.GetBytes(_device + "\n" + string.Join("\n", _sent.Select(p => p.Key + "\t" + p.Value.Mark + "\t" + Words.Of(p.Value.Count))))); } catch (Exception e) { Hub.Log(e); } }
         private static void Replace(string file, byte[] data)
         {
             var temp = file + ".tmp";
@@ -425,7 +489,8 @@ namespace TradeBook.Atas
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             File.Move(temp, file, true);
         }
-        public void Forget() { try { File.Delete(Secret); File.Delete(Ledger); } catch { } }
+        // Another window may have connected anew in the meantime. Its sign-in is not touched.
+        public void Forget() { try { if (Load() is { } now && now._device != _device) return; File.Delete(Secret); File.Delete(Ledger); } catch { } }
 
         private static string Send(HttpMethod method, string url, HttpContent body, string bearer)
         {
@@ -436,8 +501,10 @@ namespace TradeBook.Atas
             using var r = answer;
             using var s = new StreamReader(r.Content.ReadAsStream(), Encoding.UTF8);
             var text = s.ReadToEnd();
-            if (!r.IsSuccessStatusCode) throw new HttpRequestException("HTTP " + (int)r.StatusCode, null, r.StatusCode);
-            return text;
+            if (r.IsSuccessStatusCode) { Clock.Learn(r.Headers.Date); return text; }
+            var code = "";
+            try { using var d = JsonDocument.Parse(text); if (d.RootElement.TryGetProperty("error", out var e)) code = Json.Field(e, "status") is { Length: > 0 } status && url.StartsWith(StoreUrl) ? status : Json.Field(e, "message"); } catch (JsonException) { }
+            throw new Reply(r.StatusCode, code);
         }
         // Rejected only when the journal sign-in itself is no longer valid.
         public void Login()
@@ -445,7 +512,7 @@ namespace TradeBook.Atas
             if (_access != null && DateTime.UtcNow < _accessUntil) return;
             string json;
             try { json = Send(HttpMethod.Post, AuthUrl, new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = _refresh }), null); }
-            catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.BadRequest) { throw new Rejected("日志登录已失效，请在指标设置里重新连接"); }
+            catch (Reply e) when (e.Code is "TOKEN_EXPIRED" or "INVALID_REFRESH_TOKEN" or "USER_DISABLED" or "USER_NOT_FOUND") { throw new Rejected("日志登录已失效，请在指标设置里重新连接"); }
             using var d = JsonDocument.Parse(json);
             string Field(string n) => Json.Field(d.RootElement, n);
             if (Field("id_token") == "" || Field("user_id") != _uid) throw new Rejected("日志账号不一致，请在指标设置里重新连接");
@@ -457,7 +524,7 @@ namespace TradeBook.Atas
         {
             string json;
             try { json = Send(HttpMethod.Get, StoreUrl + Doc("tv_link") + "?mask.fieldPaths=device", null, _access); }
-            catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { throw new Rejected("网页已断开这台电脑"); }
+            catch (Reply e) when (e.Code == "NOT_FOUND") { throw new Rejected("网页已断开这台电脑"); }
             using var d = JsonDocument.Parse(json);
             var device = d.RootElement.TryGetProperty("fields", out var f) && f.TryGetProperty("device", out var v) ? Json.Field(v, "stringValue") : "";
             if (device != _device) throw new Rejected("网页已断开，或改用了另一台电脑");
@@ -467,9 +534,10 @@ namespace TradeBook.Atas
         private static object Map(IEnumerable<KeyValuePair<string, string>> rows) => Json.Of(("mapValue", Json.Of(("fields", rows.ToDictionary(p => p.Key, p => Str(p.Value))))));
         private void Commit(string doc, Dictionary<string, object> fields, IEnumerable<string> mask)
         {
-            fields["at"] = Json.Of(("timestampValue", Words.Time(DateTime.UtcNow)));
+            fields["at"] = Json.Of(("timestampValue", Words.Time(Clock.Now)));
             var body = Json.Text(Json.Of(("writes", new[] { Json.Of(("update", Json.Of(("name", Doc(doc)), ("fields", fields))), ("updateMask", Json.Of(("fieldPaths", mask.Append("at").ToList())))) })));
-            Send(HttpMethod.Post, StoreUrl + Database + ":commit", new StringContent(body, Encoding.UTF8, "application/json"), _access);
+            try { Send(HttpMethod.Post, StoreUrl + Database + ":commit", new StringContent(body, Encoding.UTF8, "application/json"), _access); }
+            catch (Reply e) when (e.StatusCode == HttpStatusCode.Unauthorized) { _access = null; throw; }
         }
 
         // The position ATAS reports for the instrument and account of each chart that carries the indicator.
@@ -490,27 +558,34 @@ namespace TradeBook.Atas
             var source = Hub.Source();
             if (source == null) { Hub.Say("等待 ATAS 连接账户", Light.Busy); return; }
             if (!Api.Has(source, "MyTrades")) { Hub.Say("这个 ATAS 版本读不到成交，请更新 ATAS", Light.Bad); return; }
-            var now = DateTime.UtcNow;
+            DateTime now = Clock.Now, tick = DateTime.UtcNow;
             foreach (var chart in Hub.Open())
                 foreach (var s in Reader.Stops(Api.Copy(Api.Get(Api.Get(chart, "TradingManager"), "Orders")), now))
                     _stops.TryAdd(s.Account + "\n" + s.Key, s);
-            var beat = now - _checked > TimeSpan.FromMinutes(10);
+            var beat = tick - _checked > TimeSpan.FromMinutes(10);
             if (beat) { Login(); CheckLink(); }
 
-            // Counting is cheap. The fills themselves are read again when there are more of them, and once a minute for late fees.
-            var count = Api.Copy(Api.Get(source, "MyTrades")).Count;
-            var fresh = _left || count != _count || now - _full > TimeSpan.FromMinutes(1);
+            // A half-loaded list would show trades that never happened, so it is only read once it has stopped growing.
+            var trades = Api.Copy(Api.Get(source, "MyTrades")); var seen = (trades.Count, Api.Copy(Api.Get(source, "HistoryMyTrades")).Count);
+            var calm = TimeSpan.FromMilliseconds(_warm ? Hub.Calm : Hub.Warm);
+            var changed = seen != _seen;
+            if (changed) { if (tick - _moved >= calm) _first = tick; _seen = seen; _moved = tick; _left = true; }
+            if (tick - _moved < calm && !(_warm && tick - _first > TimeSpan.FromMilliseconds(Hub.Burst))) { if (!_warm) Hub.Say("正在读取成交", Light.Busy); return; }
+            // The fills are read again once a minute even when none is new: a commission can arrive late.
+            var fresh = _left || tick - _full > TimeSpan.FromMinutes(1);
             if (fresh)
             {
                 var local = Reader.LocalTimes;
                 _fills = Reader.Fills(source, now).Where(f => !_skip.Contains(f.Account) && string.CompareOrdinal(f.Day, _from) >= 0).ToList();
+                _trips = Reader.Trips(source).GroupBy(t => (t.Account, t.Day, t.Contract)).ToDictionary(g => g.Key, g => (g.Sum(t => t.Lots), g.Sum(t => t.Points), g.Count()));
+                _units = Reader.Units(trades.Concat(Hub.Open().Select(c => Api.Get(Api.Get(c, "TradingManager"), "Position")).Where(p => p != null)));
                 if (local != Reader.LocalTimes) Save();
-                _count = count; _full = now;
+                _full = tick;
             }
             var today = Words.TradeDay(now); var real = Positions();
             var accounts = _fills.Select(f => f.Account).Distinct().ToList();
             var days = _fills.GroupBy(f => (f.Account, f.Day)).OrderBy(g => g.Key.Day, StringComparer.Ordinal).ToList();
-            var due = new List<(string Id, string Mark, string Account, string Day, List<Fill> Fills, string Held, List<Stop> Stops)>();
+            var due = new List<(string Id, string Mark, string Account, string Day, List<Fill> Fills, string Held, string Units, string Check, List<Stop> Stops)>();
             foreach (var day in fresh ? days : days.Where(d => d.Key.Day == today))
             {
                 var fills = day.GroupBy(f => f.Key).Select(g => g.First()).OrderBy(f => f.Utc).ThenBy(f => f.Id, StringComparer.Ordinal).ToList();
@@ -530,8 +605,14 @@ namespace TradeBook.Atas
                 }
                 var stops = _stops.Values.Where(s => !s.Sent && s.Account == day.Key.Account && s.Day == day.Key.Day).ToList();
                 var id = "tv_" + Words.Hash("atas\n" + day.Key.Account)[..16] + "_" + day.Key.Day; // never shares a record with the NinjaTrader add-on
-                var mark = Words.Hash(string.Join("\n", fills.Select(f => f.Value)) + "\n" + held)[..24];
-                if (stops.Count > 0 || !_sent.TryGetValue(id, out var old) || old != mark) due.Add((id, mark, day.Key.Account, day.Key.Day, fills, held, stops));
+                var contracts = fills.Select(f => f.Contract).Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
+                var units = "[" + string.Join(",", contracts.Where(_units.ContainsKey).Select(c => Json.Text(new object[] { c, _units[c].Tick, _units[c].Cost, _units[c].Currency }))) + "]";
+                var check = "[" + string.Join(",", contracts.Where(c => _trips.ContainsKey((day.Key.Account, day.Key.Day, c))).Select(c => { var t = _trips[(day.Key.Account, day.Key.Day, c)]; return Json.Text(new object[] { c, t.Lots, t.Points, t.Trips }); })) + "]";
+                var mark = Words.Hash(string.Join("\n", fills.Select(f => f.Value)) + "\n" + held + "\n" + units + "\n" + check)[..24];
+                _sent.TryGetValue(id, out var old);
+                // What the journal already holds is never replaced by less, for example while ATAS is still loading or after its statistics were cleared.
+                if (fills.Count < old.Count || _refused.GetValueOrDefault(id) == mark) continue;
+                if (stops.Count > 0 || old.Mark != mark) due.Add((id, mark, day.Key.Account, day.Key.Day, fills, held, units, check, stops));
             }
             _left = due.Count > 0; // stays set when the connection drops half way, so the rest follows at once
             if (due.Count > 0) Login();
@@ -539,26 +620,30 @@ namespace TradeBook.Atas
             {
                 var d = due[i];
                 if (due.Count > 3) Hub.Say($"正在上传历史成交 {i + 1}/{due.Count} 天", Light.Busy);
-                var fields = new Dictionary<string, object> { ["account"] = Str(d.Account), ["day"] = Str(d.Day), ["platform"] = Str("atas"), ["fills"] = Map(d.Fills.Select(f => KeyValuePair.Create(f.Key, f.Value))) };
-                var mask = new List<string> { "account", "day", "platform", "fills" };
+                // The record of one account and one trading day. See atas/FORMAT.md.
+                var fields = new Dictionary<string, object> { ["account"] = Str(d.Account), ["day"] = Str(d.Day), ["platform"] = Str("atas"), ["format"] = Int(2), ["count"] = Int(d.Fills.Count),
+                    ["units"] = Str(d.Units), ["check"] = Str(d.Check), ["fills"] = Map(d.Fills.Select(f => KeyValuePair.Create(f.Key, f.Value))) };
+                var mask = fields.Keys.ToList();
                 if (d.Held != "") { fields["positions"] = Str(d.Held); mask.Add("positions"); }
                 if (d.Stops.Count > 0) { fields["stops"] = Map(d.Stops.Select(s => KeyValuePair.Create(s.Key, s.Value))); mask.AddRange(d.Stops.Select(s => "stops." + s.Key)); }
-                Commit(d.Id, fields, mask);
+                try { Commit(d.Id, fields, mask); }
+                catch (Reply e) when (e.Code is "INVALID_ARGUMENT" or "OUT_OF_RANGE") { Hub.Log(e); _refused[d.Id] = d.Mark; continue; } // one bad day does not hold up the others
+                _refused.Remove(d.Id);
                 foreach (var s in d.Stops) s.Sent = true;
-                _sent[d.Id] = d.Mark;
+                _sent[d.Id] = (d.Mark, d.Fills.Count);
                 if (i % 20 == 19) SaveLedger();
             }
-            // The page normally reads the last two weeks only. Older days that arrive late ask it to look at everything once.
+            // The page normally reads the last weeks only. Older days that arrive late ask it to look at everything once.
             if (due.Any(d => string.CompareOrdinal(d.Day, Words.TradeDay(now.AddDays(-10))) < 0)) Commit("tv_link", Json.Of(("cursor", Json.Of(("nullValue", null)))), new[] { "cursor" });
-            _left = false;
+            _left = false; _warm = true;
             if (due.Count > 0) SaveLedger();
             if (beat)
             {
                 Commit("tv_status", Json.Of(("device", Str(_device)), ("platform", Str("atas")), ("online", Int(accounts.Count)), ("fills", Int(_fills.Count)), ("version", Str(Version))), new[] { "device", "platform", "online", "fills", "version" });
-                _checked = now;
+                _checked = tick;
             }
             foreach (var old in _stops.Where(s => s.Value.Sent && now - s.Value.Utc > TimeSpan.FromDays(3)).Select(s => s.Key).ToList()) _stops.Remove(old);
-            Hub.Say(accounts.Count == 0 ? "已连接，有成交后自动上传" : $"已同步 {accounts.Count} 个账户 · {DateTime.Now:HH:mm}", Light.On);
+            Hub.Say(_refused.Count > 0 ? $"有 {_refused.Count} 天的成交没能上传" : accounts.Count == 0 ? "已连接，有成交后自动上传" : $"已同步 {accounts.Count} 个账户 · {DateTime.Now:HH:mm}", _refused.Count > 0 ? Light.Bad : Light.On);
         }
         private static string Version => typeof(Cloud).Assembly.GetName().Version + " / ATAS " + typeof(Indicator).Assembly.GetName().Version;
     }
