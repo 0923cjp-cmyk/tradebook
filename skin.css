@@ -418,7 +418,7 @@ option{background:var(--bg-1);color:var(--text-0)}
 .plan-spark{width:76px;height:28px;color:var(--text-3)}.plan-spark.gain{color:var(--mint)}.plan-spark.drop{color:var(--coral)}
 .plan-spark path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .plan-flat{height:2px;border-radius:2px;background:var(--fill-strong)}
-.plan-inbox{grid-template-columns:34px minmax(0,1fr) auto;gap:12px;margin-bottom:6px}
+.plan-row.plan-inbox{grid-template-columns:34px minmax(0,1fr) auto;gap:12px;margin-bottom:6px}
 .plan-row.plan-inbox>i:first-child{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--orange);color:#fff}
 .plan-inbox .ico{width:19px;height:19px;stroke-width:2.2}
 .plan-inbox em{min-width:28px;padding:3px 9px;border-radius:99px;background:var(--orange);color:#fff;font-style:normal;font-size:14px;font-weight:600;text-align:center}
