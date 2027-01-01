@@ -219,7 +219,7 @@ tbody tr:last-child td{border-bottom:none}
 .strat-stat-value{font-size:12px}
 .strat-actions button{padding:6px}
 .strat-stat{min-width:0}
-dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{backdrop-filter:blur(5px);background:#14152e66}
+dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#14152e66}
 .modal-backdrop{padding:3vh 16px;align-items:center}
 body:has(.modal-backdrop.open,dialog[open]){overflow:hidden}
 .modal,.sheet{border-radius:20px;padding:0;box-shadow:0 25px 90px #11112e30;color:var(--text-0);max-height:93dvh;overflow:hidden;flex-direction:column}
@@ -327,7 +327,7 @@ body:has(.modal-backdrop.open,dialog[open]){overflow:hidden}
   .main{padding:17px var(--pad) calc(89px + env(safe-area-inset-bottom))}
   .sidebar{position:fixed;inset:0 auto 0 0;width:min(78vw,282px);visibility:hidden;transform:translateX(-102%);transition:transform .24s,visibility .24s;padding-bottom:max(15px,env(safe-area-inset-bottom));z-index:52}
   .show-nav .sidebar{transform:none;visibility:visible}
-  .show-nav #shade{display:block;position:fixed;inset:0;z-index:51;background:#13142970;backdrop-filter:blur(4px)}
+  .show-nav #shade{display:block;position:fixed;inset:0;z-index:51;background:#13142970;}
   body.show-nav{overflow:hidden}
   .rail-top{min-height:66px;padding-left:10px}
   .rail-top .wordmark{font-size:21px}

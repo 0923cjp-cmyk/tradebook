@@ -1,8 +1,8 @@
 /* TradeBook on iOS conventions: grouped grey page, white widgets, system colours,
    one translucent layer for navigation, large titles, capsule controls.
    Apple devices use the system face; elsewhere Inter and a Heiti subset stand in. */
-@font-face{font-family:Inter;src:url("inter.woff2") format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"TB Hei";src:url("heiti.woff2") format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:Inter;src:url("inter.woff2?v=7607354f") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"TB Hei";src:url("heiti.woff2?v=ef8aa8ad") format("woff2");font-weight:600 900;font-display:swap}
 
 :root,[data-theme=light]{
   color-scheme:light;
@@ -20,7 +20,7 @@
   --tooltip-bg:#1c1c1ef2;--tooltip-fg:#fff;
   --well:var(--fill);--rim:var(--border);--button:var(--cell);--raised:#fff;--edge:transparent;--shine:transparent;--bevel:none;
   --surface:none;--shadow:none;--lens:none;--pane:var(--bg-1);--pane-deep:var(--bg-1);
-  --glass:#ffffffb8;--glass-line:inset 0 0 0 .5px #ffffffd9,0 0 0 .5px #0000000f,0 10px 34px #0000001a;
+  --glass:#ffffffd9;--chrome:#fcfcfe;--glass-line:inset 0 0 0 .5px #ffffffd9,0 0 0 .5px #0000000f,0 10px 34px #0000001a;
   --font:-apple-system,BlinkMacSystemFont,"PingFang SC",Inter,"HarmonyOS Sans SC","MiSans","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
   --title:-apple-system,BlinkMacSystemFont,"PingFang SC",Inter,"TB Hei","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
   --r:24px;--g:16px;--nav:252px;--spring:cubic-bezier(.32,.72,0,1)
@@ -38,7 +38,7 @@
   --orange:#ff9f0a;--indigo:#7d7aff;--teal:#40c8e0;--purple:#bf5af2;
   --lilac:#3a3a3c;--mesh:#54545866;--yellow:#ffb340;
   --tooltip-bg:#3a3a3cf5;--tooltip-fg:#fff;--raised:#3a3a3c;
-  --glass:#2a2a2dc2;--glass-line:inset 0 0 0 .5px #ffffff26,0 10px 34px #00000080
+  --glass:#2a2a2de0;--chrome:#1f1f21;--glass-line:inset 0 0 0 .5px #ffffff26,0 10px 34px #00000080
 }
 
 html{background:var(--bg-0);-webkit-text-size-adjust:100%}
@@ -50,7 +50,10 @@ h2,.panel-title{font-size:20px}
 .page-subtitle{font-size:15px;color:var(--text-2);margin-top:2px}
 .quiet{color:var(--text-2)}
 button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible,.period:focus-within,.plot:focus-visible,.dial:focus-visible{outline:3px solid var(--accent-border);outline-offset:2px}
-.view.active{animation:none}
+@media(prefers-reduced-motion:no-preference){
+  .view.active{animation:view-in .2s ease-out}
+  @keyframes view-in{from{opacity:.25}}
+}
 ::selection{background:#007aff47}
 
 /* ---------- Continuous corners where the browser can draw them */
@@ -65,7 +68,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible,
   transition:background-color .2s,transform .35s var(--spring),opacity .2s
 }
 :is(#app,.modal-backdrop,dialog) .btn:hover:not(:disabled){background:var(--fill-strong);color:var(--link);box-shadow:none}
-.topbar-actions .btn,.page-header .btn:not(.primary){background:var(--glass)!important;box-shadow:var(--glass-line)!important;color:var(--text-0)!important;-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8)}
+.topbar-actions .btn,.page-header .btn:not(.primary){background:var(--chrome)!important;box-shadow:var(--glass-line)!important;color:var(--text-0)!important}
 [data-theme=light] .topbar-actions .btn:not(.primary),[data-theme=light] .page-header .btn:not(.primary){box-shadow:0 0 0 .5px #0000000d,0 3px 14px #0000000d!important}
 .topbar-actions .btn:hover{background:var(--bg-1)!important}
 .topbar-actions .btn .ico:first-child{color:var(--accent)}
@@ -108,7 +111,7 @@ option{background:var(--bg-1);color:var(--text-0)}
 .v-sep{display:none}
 
 /* ---------- Floating sidebar */
-#app .sidebar{top:12px;height:calc(100dvh - 24px);margin:12px 0 12px 12px;padding:0 12px 14px;border:0;border-radius:var(--r);background:var(--glass);box-shadow:var(--glass-line);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
+#app .sidebar{top:12px;height:calc(100dvh - 24px);margin:12px 0 12px 12px;padding:0 12px 14px;border:0;border-radius:var(--r);background:var(--chrome);box-shadow:var(--glass-line);contain:layout paint style}
 .rail-top{min-height:84px;padding:0 2px 0 8px}
 .wordmark{font-size:20px;letter-spacing:-.03em;gap:11px;color:var(--text-0)}
 #app .rail-top .wordmark{gap:11px;font-size:20px}
@@ -153,7 +156,8 @@ option{background:var(--bg-1);color:var(--text-0)}
 #performance{min-height:280px;margin-top:22px}
 .plot text{font:500 12.5px var(--font);fill:var(--text-2)}
 .gridmark{stroke-dasharray:none;stroke:var(--mesh)}
-.plot-tip{background:var(--tooltip-bg);color:var(--tooltip-fg);border-radius:14px;box-shadow:0 8px 28px #0000002e;font-size:14px;padding:11px 15px}
+#rows-end{height:1px}
+.plot-tip{left:0;background:var(--tooltip-bg);color:var(--tooltip-fg);border-radius:14px;box-shadow:0 8px 28px #0000002e;font-size:14px;padding:11px 15px}
 .plot-tip small{color:inherit;opacity:.74;font-size:12.5px}
 .zero-plot{flex-direction:column;gap:14px;text-align:center;cursor:default;background:var(--bg-2);border-radius:18px;font-size:15px}
 
@@ -356,10 +360,10 @@ option{background:var(--bg-1);color:var(--text-0)}
 #strategies-grid>.empty .btn{margin-top:18px}
 
 /* ---------- Sheets */
-body :is(.modal,.sheet,#sync-box){background:var(--sheet)!important;border:0;border-radius:36px;box-shadow:0 30px 90px #00000040;-webkit-backdrop-filter:none;backdrop-filter:none}
+body :is(.modal,.sheet,#sync-box){background:var(--sheet)!important;border:0;border-radius:36px;box-shadow:0 30px 90px #00000040}
 @supports(corner-shape:squircle){body :is(.modal,.sheet,#sync-box){border-radius:56px}}
 [data-theme=dark] :is(.modal,.sheet,#sync-box){box-shadow:0 30px 90px #000,inset 0 0 0 .5px #ffffff24}
-dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#0000004d;-webkit-backdrop-filter:none;backdrop-filter:none}
+dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#0000004d}
 [data-theme=dark] dialog::backdrop,[data-theme=dark] .modal-backdrop{background:#00000099}
 .modal-header,.modal-footer{background:transparent;border:0}
 .modal-header,#trade-modal .modal-header,#transfer .modal-header{padding:22px 22px 10px 26px}
@@ -427,7 +431,7 @@ dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#0
 #cloud-alert .btn{background:#ffffff26;color:#fff;min-height:34px;padding:4px 14px}
 .toast-container{inset:18px auto auto 50%;transform:translateX(-50%);align-items:center}
 #toast-container,#toast-container .toast{pointer-events:none}
-.toast{background:var(--glass)!important;color:var(--text-0)!important;border:0!important;border-radius:99px!important;box-shadow:var(--glass-line)!important;-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);padding:13px 24px!important;font-size:15px;font-weight:600}
+.toast{background:var(--glass)!important;color:var(--text-0)!important;border:0!important;border-radius:99px!important;box-shadow:var(--glass-line)!important;-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);padding:13px 24px!important;font-size:15px;font-weight:600}
 #choose-file,.backup-hero{background:var(--cell);border-radius:22px}
 #choose-file{border:1.5px dashed var(--border-strong)}
 #choose-file:hover,#choose-file.hover{background:var(--cell);border-color:var(--accent)}
@@ -482,6 +486,29 @@ dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#0
 /* single large figures read better with proportional digits */
 .net-value,#app .k-value,.stat-value,.session-pnl,.ls-net,.plan-total strong,#list-summary strong,#month-summary>strong,.trade-hero strong,.day-summary strong,#pocket-total,.ring strong,#app tbody td.mono[style],.time-line b{font-variant-numeric:normal}
 
+/* ---------- Opening: the icon alone, until the saved journal is on screen */
+.returning #login-screen{background:var(--bg-0)}
+.returning .ls-panel{background:none;box-shadow:none;min-height:0;padding:0}
+.returning .ls-panel>:not(.emblem){display:none}
+.returning .ls-panel .emblem{margin:0}
+#update-note{position:fixed;z-index:60;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:7px 7px 7px 20px;border-radius:99px;background:var(--bg-1);box-shadow:var(--glass-line);color:var(--text-0);font-size:15px;font-weight:500;white-space:nowrap}
+#update-note b{padding:7px 16px;border-radius:99px;background:var(--accent);color:#fff;font-weight:600}
+
+/* Fixed columns, so adding rows never shifts the ones already on screen */
+@media(min-width:801px) and (max-width:1279px){
+  #app #trades-table :is(th,td){padding-inline:8px;font-size:14px}
+  #app #trades-table :is(th,td):first-child{padding-left:20px}
+  #trades-table [data-action=view]{display:none}
+  #trades-table .row-actions{gap:0}
+}
+@media(min-width:1280px){
+  #trades-table{table-layout:fixed}
+  #trades-table th:nth-child(1){width:17%}#trades-table th:nth-child(2){width:10%}#trades-table th:nth-child(3){width:8%}
+  #trades-table th:nth-child(4){width:5%}#trades-table th:nth-child(5){width:10.5%}#trades-table th:nth-child(6){width:8.5%}
+  #trades-table th:nth-child(7){width:10.5%}#trades-table th:nth-child(8){width:6%}#trades-table th:nth-child(9){width:10%}
+  #trades-table .row-actions{justify-content:flex-end;gap:0}
+}
+
 /* ---------- Widths */
 @media(min-width:1700px){:root,[data-theme=light]{--nav:268px;--g:20px}}
 @media(max-width:1330px){
@@ -511,7 +538,7 @@ dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#0
   /* floating tab bar, add button detached */
   #app .dock{inset:auto 0 0;display:flex;align-items:center;gap:10px;padding:10px 16px calc(16px + env(safe-area-inset-bottom));background:none;border:0;box-shadow:none;pointer-events:none;z-index:12}
   #app .dock>*{pointer-events:auto}
-  .tabbar{flex:1;display:flex;min-width:0;padding:4px;border-radius:99px;background:color-mix(in srgb,var(--bg-1) 84%,transparent);box-shadow:var(--glass-line);-webkit-backdrop-filter:blur(28px) saturate(1.9);backdrop-filter:blur(28px) saturate(1.9)}
+  .tabbar{flex:1;display:flex;min-width:0;padding:4px;border-radius:99px;background:color-mix(in srgb,var(--bg-1) 84%,transparent);box-shadow:var(--glass-line);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7)}
   #app .dock .nav-item{flex:1;height:54px;flex-direction:column;justify-content:center;gap:2px;padding:0;border:0;border-radius:99px;background:none;box-shadow:none;color:var(--text-0);font-size:10.5px;font-weight:600;letter-spacing:-.02em}
   #app .dock .nav-item .ico{width:24px;height:24px;color:inherit;stroke-width:1.9}
   #app .dock .nav-item.active{background:var(--fill);color:var(--link)}
@@ -520,11 +547,11 @@ dialog::backdrop,.modal-backdrop,[data-theme=dark] .modal-backdrop{background:#0
   .dock-add .ico{width:27px;height:27px;stroke-width:2.3}
 
   /* "More" rises as a sheet */
-  #app .sidebar{position:fixed;inset:auto 8px calc(8px + env(safe-area-inset-bottom));top:auto;width:auto;height:auto;max-height:84dvh;margin:0;padding:12px 18px 18px;border-radius:38px;background:var(--sheet);transform:translateY(112%);transition:transform .46s var(--spring),visibility .46s;display:flex;flex-direction:column;box-shadow:0 20px 70px #0000004d;-webkit-backdrop-filter:none;backdrop-filter:none}
+  #app .sidebar{position:fixed;inset:auto 8px calc(8px + env(safe-area-inset-bottom));top:auto;width:auto;height:auto;max-height:84dvh;margin:0;padding:12px 18px 18px;border-radius:38px;background:var(--sheet);transform:translateY(112%);transition:transform .46s var(--spring),visibility .46s;display:flex;flex-direction:column;box-shadow:0 20px 70px #0000004d}
   @supports(corner-shape:squircle){#app .sidebar{border-radius:58px}}
   .show-nav #app .sidebar{transform:none}
   #app .sidebar:before{content:"";width:38px;height:5px;border-radius:9px;background:var(--fill-strong);margin:0 auto 14px;flex:none;order:-2}
-  .show-nav #shade{background:#0000004d;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .show-nav #shade{background:#0000004d}
   #app .sidebar .rail-top,#app .sidebar .nav-item:is([data-view=dashboard],[data-view=trades],[data-view=calendar],[data-view=analytics]){display:none}
   .rail-end{display:contents}
   #user-bar{order:-1;border:0;background:var(--cell);border-radius:20px;padding:10px 12px;margin-bottom:18px}
