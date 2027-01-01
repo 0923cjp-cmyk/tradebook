@@ -1,18 +1,28 @@
 /* TradeBook journal clock. All stored broker timestamps remain instants.
-   The London label follows this journal's US clock, including UK/US mismatch weeks.
-   Regular CME equity-index week only; not an exchange holiday or market-status feed. */
+   Sessions follow each city's own office hours and its own clock changes:
+     Tokyo 09:00-18:00, London 08:00-17:00, New York 08:00-17:00 (Babypips, forex.com).
+   CME index futures run Sunday 18:00 to Friday 17:00 New York time with a pause at 17:00-18:00,
+   and do not open on New Year's Day, Good Friday and Christmas (CME holiday calendar).
+   Shortened holiday sessions are not modelled. */
 (function(scope) {
   'use strict';
-  const chicago = new Intl.DateTimeFormat('en-US',{
-    timeZone:'America/Chicago',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
-  });
   const bj = new Intl.DateTimeFormat('en-CA',{
     timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',
     hour:'2-digit',minute:'2-digit',hourCycle:'h23'
   });
   const parts=(formatter,date)=>Object.fromEntries(formatter.formatToParts(date).map(p=>[p.type,p.value]));
   const pad=n=>String(n).padStart(2,'0');
+  const walls=new Map();
   function wall(instant){
+    if(typeof instant!=='string')return wallOf(instant);
+    let text=walls.get(instant);
+    if(text===undefined){
+      if(walls.size>20000)walls.clear();
+      walls.set(instant,text=wallOf(instant));
+    }
+    return text;
+  }
+  function wallOf(instant){
     if(instant==null||instant==='')return '';
     const d=new Date(instant);
     if(!Number.isFinite(+d))return '';
@@ -33,39 +43,125 @@
     weekend:['周末休市','Weekend','週末休市'],outside:['常规时段外','Outside hours','常規時段外']};
   const keys=['asia','london','newyork'];
   const label=(key,loc)=>loc(...(names[key]||names.outside));
-  // Edges are Chicago civil minutes in trading-day order, starting Sunday 17:00.
-  const edges=[17*60,2*60,8*60+30,16*60];
-  function schedule(dst) {
-    const times=edges.map(m=>{
-      const n=(m+(dst?13:14)*60)%1440;
-      return pad(Math.floor(n/60))+':'+pad(n%60);
-    });
-    return keys.map((key,i)=>({key,start:times[i],end:times[i+1],range:times[i]+'–'+times[i+1]}));
+  const cities={asia:{zone:'Asia/Tokyo',open:9,close:18},london:{zone:'Europe/London',open:8,close:17},
+    newyork:{zone:'America/New_York',open:8,close:17}};
+  const NY=cities.newyork.zone,DAY=864e5,MIN=6e4;
+
+  // Minutes east of UTC. A zone is a fixed number of minutes or an IANA name.
+  const formats=new Map(),offsets=new Map();
+  function measure(zone,ms){
+    if(!formats.has(zone))formats.set(zone,new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',
+      day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+    const at=Math.floor(ms/MIN)*MIN,p=parts(formats.get(zone),new Date(at));
+    return Math.round((Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute)-at)/MIN);
   }
+  function offset(zone,ms){
+    if(typeof zone==='number')return zone;
+    const day=Math.floor(ms/DAY),key=zone+day;
+    if(!offsets.has(key)){
+      if(offsets.size>20000)offsets.clear();
+      const first=measure(zone,day*DAY),last=measure(zone,(day+1)*DAY-MIN);
+      offsets.set(key,first===last?first:null); // null: the clocks change during this day
+    }
+    return offsets.get(key)??measure(zone,ms);
+  }
+  // Civil fields in a zone, read through the UTC getters.
+  const civil=(zone,ms)=>new Date(ms+offset(zone,ms)*MIN);
+  function instantOf(zone,y,m,d,hour){
+    const wanted=Date.UTC(y,m,d,hour);
+    let at=wanted-offset(zone,wanted)*MIN;
+    return wanted-offset(zone,at)*MIN;
+  }
+  const dayText=d=>d.toISOString().slice(0,10);
+
+  // Full CME closures. A Saturday New Year's Day is not observed on Friday; a Saturday Christmas is.
+  const closures=new Map();
+  function closedDays(year){
+    if(closures.has(year))return closures.get(year);
+    const on=(m,d)=>new Date(Date.UTC(year,m,d)),shift=(day,n)=>new Date(+day+n*DAY),out=new Map();
+    const a=year%19,b=Math.floor(year/100),c=year%100,h=(19*a+b-(b>>2)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30;
+    const l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+    const easter=on(Math.floor(n/31)-1,n%31+1),newYear=on(0,1),christmas=on(11,25);
+    if(newYear.getUTCDay()!==6)out.set(dayText(newYear.getUTCDay()===0?shift(newYear,1):newYear),['元旦休市','New Year’s Day','元旦休市']);
+    out.set(dayText(shift(easter,-2)),['耶稣受难日休市','Good Friday','耶穌受難日休市']);
+    out.set(dayText(shift(christmas,{6:-1,0:1}[christmas.getUTCDay()]||0)),['圣诞节休市','Christmas','聖誕節休市']);
+    closures.set(year,out);
+    return out;
+  }
+  const closure=day=>closedDays(day.getUTCFullYear()).get(dayText(day));
+
+  /* One label per moment, used to group trades. Where London and New York are both open the trade
+     belongs to New York; the hours between the futures reopening and Tokyo count as Asia. */
   const known=new Map();
   function session(instant) {
     const d=new Date(instant);
     if(instant==null||!Number.isFinite(+d))return null;
-    const minute=Math.floor(+d/60000);
+    const minute=Math.floor(+d/MIN);
     if(!known.has(minute)){
       if(known.size>20000)known.clear();
-      known.set(minute,sessionAt(d));
+      known.set(minute,sessionAt(+d));
     }
     return {...known.get(minute)};
   }
-  function sessionAt(d) {
-    const p=parts(chicago,d),m=(+p.hour%24)*60+Number(p.minute);
-    const dst=(d.getUTCHours()*60+d.getUTCMinutes()-m+1440)%1440===300;
-    const weekend=p.weekday==='Sat'||(p.weekday==='Fri'&&m>=edges[3])||(p.weekday==='Sun'&&m<edges[0]);
-    const key=weekend?'weekend':m>=edges[0]||m<edges[1]?'asia':m<edges[2]?'london':m<edges[3]?'newyork':'break';
-    return {key,dst};
+  const minutes=d=>d.getUTCHours()*60+d.getUTCMinutes();
+  function sessionAt(ms) {
+    const ny=civil(NY,ms),m=minutes(ny),day=ny.getUTCDay(),dst=offset(NY,ms)===-240;
+    if(day===6||(day===5&&m>=1020)||(day===0&&m<1080))return {key:'weekend',dst};
+    if(m>=1020&&m<1080)return {key:'break',dst};
+    if(m>=480&&m<1020)return {key:'newyork',dst};
+    const ld=minutes(civil(cities.london.zone,ms));
+    return {key:ld>=480&&ld<1020?'london':'asia',dst};
+  }
+  /* Each session's current or next opening, with its hours on the clock of `zone`.
+     Weekends and full holidays are skipped, so `start` is a real opening. */
+  function schedule(instant=new Date(),zone=480) {
+    const ms=+new Date(instant);
+    return keys.map(key=>{
+      const city=cities[key];
+      for(let i=-1;i<15;i++){
+        const day=new Date(+civil(city.zone,ms)+i*DAY);
+        if([0,6].includes(day.getUTCDay())||closure(day))continue;
+        const at=h=>instantOf(city.zone,day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate(),h);
+        const start=at(city.open),end=at(city.close);
+        if(end<=ms)continue;
+        const hour=t=>minutes(civil(zone,t))/60,text=t=>dayTime(civil(zone,t));
+        return {key,start,end,live:start<=ms,from:hour(start),to:hour(end),range:text(start)+'–'+text(end),
+          summer:offset(city.zone,start)!==offset(city.zone,Date.UTC(day.getUTCFullYear(),0,1))};
+      }
+    });
+  }
+  const dayTime=d=>d.toISOString().slice(11,16);
+  // Why the market is closed right now, or null while it trades.
+  function pause(instant=new Date()) {
+    const ms=+new Date(instant),{key}=session(ms),ny=civil(NY,ms);
+    const trade=new Date(+ny+(minutes(ny)>=1020?DAY:0)),holiday=closure(trade);
+    if(key!=='weekend'&&holiday)return holiday;
+    return ['weekend','break'].includes(key)?names[key]:null;
+  }
+  // The next day on which a city changes its clocks, and whether it moves to summer time.
+  const turns=new Map();
+  function nextTurn(key,instant=new Date()) {
+    const zone=cities[key].zone,today=Math.floor(+new Date(instant)/DAY),id=key+today;
+    if(!turns.has(id)){
+      // Look a week at a time, then close in on the hour.
+      let found=null,at=today*DAY;
+      const end=at+380*DAY,first=measure(zone,at);
+      while(at<end&&measure(zone,at+7*DAY)===first)at+=7*DAY;
+      if(at<end){
+        for(const step of [DAY,36e5])while(measure(zone,at+step)===first)at+=step;
+        at+=36e5;
+        found={date:dayText(new Date(at+measure(zone,at)*MIN)),summer:measure(zone,at)>first};
+      }
+      turns.set(id,found);
+    }
+    return turns.get(id);
   }
   function mount(host,loc,prefix='f') {
     let entry,exit,closed;
     host.classList.add('tb-clock');
     host.innerHTML=`<summary>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-      <span>${loc('北京时间','Beijing','北京時間')} <time></time></span>
+      <span>UTC+8 <time></time></span>
       <b class="session-label"></b>
       <svg class="clock-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
@@ -74,7 +170,7 @@
       <div class="clock-ranges"></div>
       <label>${loc('入场时间','Entry time','進場時間')}<input id="${prefix}-entry-date" type="datetime-local" class="form-input"></label>
       <label hidden>${loc('出场时间','Exit time','出場時間')}<input id="${prefix}-exit-date" type="datetime-local" class="form-input"></label>
-      <small>${loc('按 CME 股指期货常规时段划分，未计节假日临时调整。','Regular CME equity-index hours, excluding holiday adjustments.','按 CME 股指期貨常規時段劃分，未計節假日臨時調整。')}</small>
+      <small>${loc('东京、伦敦、纽约各按当地时间，自动换算夏令时。伦敦与纽约重叠时归纽约盘。','Each city keeps its own hours and clock changes. Where London and New York overlap, the trade counts as New York.','東京、倫敦、紐約各按當地時間，自動換算夏令時。倫敦與紐約重疊時歸紐約盤。')}</small>
     </div>`;
     const find=q=>host.querySelector(q);
     const [start,end]=host.querySelectorAll('input');
@@ -91,7 +187,7 @@
       time.textContent=wall(entryDate).slice(5).replace('T',' ').replace('-','/');
       badge.dataset.session=s?.key||'outside';
       badge.textContent=s?label(s.key,loc):'—';
-      find('.clock-ranges').innerHTML=s?schedule(s.dst).map(o=>`<span class="${o.key===s.key?'current':''}">${label(o.key,loc)}<b>${o.range}</b></span>`).join(''):'';
+      find('.clock-ranges').innerHTML=s?schedule(entryDate).map(o=>`<span class="${o.key===s.key?'current':''}">${label(o.key,loc)}<b>${o.range}</b></span>`).join(''):'';
     }
     function sync(isClosed) {
       if(closed===isClosed)return;
@@ -117,5 +213,5 @@
     end.onchange=()=>{if(!end.value)end.value=wall(exit||new Date())};
     return {reset,read,sync};
   }
-  scope.TBClock={session,keys,schedule,wall,instant,mount,label};
+  scope.TBClock={session,keys,schedule,pause,nextTurn,offset,wall,instant,mount,label};
 })(typeof window==='undefined'?module.exports:window);

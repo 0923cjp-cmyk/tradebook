@@ -1,5 +1,5 @@
 /* Responsive SVG chart for the trading journal. Series share a categorical x axis. */
-function plotJournalChart(host, {labels, series, bars, empty, format, compact, escape, onPick}) {
+function plotJournalChart(host, {labels, series, bars, empty, reveal, format, compact, escape, onPick}) {
   const width = host.clientWidth, height = host.clientHeight;
   if (!width || !height) return;
   host.drawnSize = width+'x'+height;
@@ -26,6 +26,19 @@ function plotJournalChart(host, {labels, series, bars, empty, format, compact, e
   const x = i => n === 1 ? (left+right)/2 : left+gap*(i+(bars ? .5 : 0));
   const y = v => top+(hi*step-v)/(step*(hi-lo))*(bottom-top);
   const point = (i,v) => x(i).toFixed(2)+','+y(v).toFixed(2);
+  // Beyond one point per pixel, keep each column's first, lowest, highest and last values: same picture, far less to draw.
+  function thin(data) {
+    const all = data.map((_,i)=>i), room = Math.floor((right-left)/1.5);
+    if (data.length <= room*2) return all;
+    const kept = [], size = data.length/room;
+    for (let c=0;c<room;c++) {
+      const from = Math.floor(c*size), to = Math.min(data.length,Math.floor((c+1)*size));
+      let low = from, high = from;
+      for (let i=from;i<to;i++) {if (data[i]<data[low]) low=i; if (data[i]>data[high]) high=i}
+      for (const i of [...new Set([from,low,high,to-1])].sort((a,b)=>a-b)) kept.push(i);
+    }
+    return kept;
+  }
   const id = 'fill-'+host.id;
   const color = series[0].color;
   let markup = '<defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".25"/><stop offset="1" stop-color="'+color+'" stop-opacity=".015"/></linearGradient></defs>';
@@ -38,6 +51,7 @@ function plotJournalChart(host, {labels, series, bars, empty, format, compact, e
     const pos = Math.max(24, Math.min(width-24, x(idx)));
     markup += '<text x="'+pos+'" y="'+(height-5)+'" text-anchor="middle">'+escape(labels[idx].short)+'</text>';
   }
+  markup += '<g class="'+(reveal?'drawn':'')+'">';
   if (bars) {
     const w = Math.min(34, Math.max(1,gap*.68));
     series[0].data.forEach((v,i) => {
@@ -45,7 +59,7 @@ function plotJournalChart(host, {labels, series, bars, empty, format, compact, e
     });
   } else {
     for (const line of series) {
-      const points = line.data.map((v,i)=>point(i,v));
+      const points = thin(line.data).map(i => point(i,line.data[i]));
       const d = 'M'+points.join(' L');
       if (series.length===1) markup += '<path d="'+d+' L'+point(n-1,0)+' L'+point(0,0)+' Z" fill="url(#'+id+')"/>';
       markup += '<path d="'+d+'" fill="none" stroke="'+line.color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
@@ -54,6 +68,7 @@ function plotJournalChart(host, {labels, series, bars, empty, format, compact, e
       markup += '<circle '+dot+' r="9" opacity=".14"/><circle '+dot+' r="4.8" stroke="var(--bg-1)" stroke-width="2"/>';
     }
   }
+  markup += '</g>';
   host.innerHTML='<svg aria-hidden="true" width="'+width+'" height="'+height+'">'+markup+'<g class="cursor"></g></svg><div class="plot-tip" hidden></div>';
   const cursor = host.querySelector('.cursor'), tip = host.querySelector('.plot-tip');
   let idx = -1;
