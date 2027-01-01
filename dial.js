@@ -1,9 +1,8 @@
 /* Trading dial, one week at a time. Each hour's net result grows outward (profit) or inward (loss) from the
-   base circle; the outer rings mark the sessions, with London on the inner lane so its overlap
-   with Asia stays visible; the hand is the current time. Midnight is at the top.
+   base circle; the outer ring marks the sessions, one after another; the hand is the current time. Midnight is at the top.
    Hours arrive already counted in the chosen time zone; `turn` is the angle the face moved by. */
 function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate,turn=0}) {
-  const C=250,BASE=112,OUT=44,IN=26,LANE={asia:224,london:211,newyork:224},TAU=Math.PI*2;
+  const C=250,BASE=112,OUT=44,IN=26,RING=219,TAU=Math.PI*2;
   const at=(r,h)=>{const a=h/24*TAU-Math.PI/2;return [C+r*Math.cos(a),C+r*Math.sin(a)]};
   const p=(r,h)=>at(r,h).map(n=>n.toFixed(2)).join(' ');
   const arc=(r,a,b,back)=>{
@@ -36,9 +35,9 @@ function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate,t
     return best?s.from+(end-best/2)/4:s.from+span/2;
   }
   sessions.forEach((s,i)=>{
-    const r=LANE[s.key],mid=ownMiddle(s)%24,low=mid>6&&mid<18;
-    rings+=`<path class="zone ${s.live?'live':''}" data-session="${s.key}" d="${arc(r,s.from+.22,s.to-.22)}"/>
-      <path id="dial-zone-${i}" d="${arc(low?254:238,mid-3.5,mid+3.5,low)}" fill="none"/>
+    const mid=ownMiddle(s)%24,low=mid>6&&mid<18;
+    rings+=`<path class="zone ${s.live?'live':''}" data-session="${s.key}" d="${arc(RING,s.from+.2,s.to-.2)}"/>
+      <path id="dial-zone-${i}" d="${arc(low?252:236,mid-3.5,mid+3.5,low)}" fill="none"/>
       <text class="zone-name ${s.live?'live':''}"><textPath href="#dial-zone-${i}" startOffset="50%">${s.label}</textPath></text>`;
   });
   hours.forEach((h,i)=>{

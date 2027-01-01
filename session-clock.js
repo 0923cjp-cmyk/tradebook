@@ -1,6 +1,6 @@
 /* TradeBook journal clock. All stored broker timestamps remain instants.
    Sessions as the owner trades them, each following its own city's clock changes (UTC+8, summer / winter):
-     Asia     08:00-17:00                 Tokyo 09:00-18:00
+     Asia     08:00-15:00 / 08:00-16:00   from 09:00 in Tokyo until London opens
      London   15:00-20:00 / 16:00-20:00   from 08:00 in London until 20:00 UTC+8
      New York 21:30-04:00 / 22:30-05:00   the stock market's core session, 09:30-16:00 in New York
    CME index futures run Sunday 18:00 to Friday 17:00 New York time with a pause at 17:00-18:00,
@@ -47,7 +47,7 @@
   const keys=['asia','london','newyork'];
   const label=(key,loc)=>loc(...(names[key]||names.outside));
   // Minutes after midnight in the city; `until` is a fixed minute of the UTC day instead.
-  const cities={asia:{zone:'Asia/Tokyo',open:540,close:1080},london:{zone:'Europe/London',open:480,until:720},
+  const cities={asia:{zone:'Asia/Tokyo',open:540},london:{zone:'Europe/London',open:480,until:720},
     newyork:{zone:'America/New_York',open:570,close:960}};
   const NY=cities.newyork.zone,DAY=864e5,MIN=6e4;
 
@@ -138,7 +138,9 @@
         if([0,6].includes(day.getUTCDay())||closure(day))continue;
         const date=[day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate()];
         const start=instantOf(city.zone,...date,city.open);
-        const end=city.until?Date.UTC(...date,0,city.until):instantOf(city.zone,...date,city.close);
+        const {london}=cities;
+        const end=key==='asia'?instantOf(london.zone,...date,london.open):
+          city.until?Date.UTC(...date,0,city.until):instantOf(city.zone,...date,city.close);
         if(end<=ms)continue;
         const hour=t=>minutes(civil(zone,t))/60,text=t=>dayTime(civil(zone,t));
         return {key,start,end,live:start<=ms,from:hour(start),to:hour(end),range:text(start)+'–'+text(end),
