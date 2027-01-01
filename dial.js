@@ -1,0 +1,74 @@
+/* 24-hour trading dial. Each hour's net result grows outward (profit) or inward (loss)
+   from the base circle; the bezel marks the three sessions; the hand is the current time.
+   Midnight is at the top. All hours are Beijing wall time. */
+function drawTradeDial(host,{hours,sessions,now,money,tone,text,onPick,animate}) {
+  const C=250,BASE=112,OUT=48,IN=28,TAU=Math.PI*2;
+  const at=(r,h)=>{const a=h/24*TAU-Math.PI/2;return [C+r*Math.cos(a),C+r*Math.sin(a)]};
+  const p=(r,h)=>at(r,h).map(n=>n.toFixed(2)).join(' ');
+  const arc=(r,a,b,back)=>{
+    const span=(b-a+24)%24,big=span>12?1:0;
+    return back?`M${p(r,b)}A${r} ${r} 0 ${big} 0 ${p(r,a)}`:`M${p(r,a)}A${r} ${r} 0 ${big} 1 ${p(r,b)}`;
+  };
+  const clock=h=>String((h+24)%24).padStart(2,'0')+':00';
+  const used=hours.map((h,i)=>({...h,i})).filter(h=>h.count);
+  const up=Math.max(0,...used.map(h=>h.net)),down=Math.max(0,...used.map(h=>-h.net));
+  const unit=Math.min(up?OUT/up:Infinity,down?IN/down:Infinity);
+  const best=used.filter(h=>h.net>0).sort((a,b)=>b.net-a.net)[0];
+  let ticks='',numbers='',bars='',zones='',bezel='';
+  for(let i=0;i<96;i++){
+    const hour=i%4===0;
+    ticks+=`<path class="${hour?'tick hour':'tick'}" d="M${p(hour?191:197,i/4)}L${p(203,i/4)}"/>`;
+  }
+  for(let h=0;h<24;h+=2){
+    const [x,y]=at(175,h);
+    numbers+=`<text class="numeral" x="${x.toFixed(1)}" y="${y.toFixed(1)}" dy=".35em">${h}</text>`;
+  }
+  sessions.forEach((s,i)=>{
+    const mid=(s.start+((s.end-s.start+24)%24)/2)%24,low=mid>6&&mid<18;
+    bezel+=`<path class="zone ${s.live?'live':''}" d="${arc(214,s.start+.1,s.end-.1)}"/>
+      <path id="dial-zone-${i}" d="${arc(low?236:226,s.start,s.end,low)}" fill="none"/>
+      <text class="zone-name ${s.live?'live':''}"><textPath href="#dial-zone-${i}" startOffset="50%">${s.label}</textPath></text>`;
+  });
+  hours.forEach((h,i)=>{
+    const mid=i+.5;
+    if(h.count){
+      const size=Math.max(3,Math.abs(h.net)*unit),to=h.net>=0?BASE+size:BASE-size;
+      bars+=`<path class="bar ${h.net>=0?'up':'down'}" data-hour="${i}" pathLength="1" d="M${p(BASE,mid)}L${p(to,mid)}"/>`;
+    }
+    zones+=`<path class="hit" data-hour="${i}" d="M${p(70,i)}L${p(206,i)}A206 206 0 0 1 ${p(206,i+1)}L${p(70,i+1)}A70 70 0 0 0 ${p(70,i)}Z"/>`;
+  });
+  const hand=now.hour+now.minute/60;
+  host.innerHTML=`<svg viewBox="0 0 500 500" class="${animate?'arrive':''}" aria-hidden="true">
+    <circle class="plate-ring" cx="${C}" cy="${C}" r="203"/>
+    ${bezel}${ticks}${numbers}<circle class="base" cx="${C}" cy="${C}" r="${BASE}"/>
+    ${bars}<g class="hand" style="--turn:${hand/24*360}deg"><path d="M${C} ${C-76}V${C-188}"/><path class="tip" d="M${C} ${C-206}l5.5 15h-11z"/></g>${zones}</svg>
+    <div class="dial-read" aria-live="polite"><small></small><strong></strong><span></span></div>`;
+  const [label,value,note]=host.querySelector('.dial-read').children,svg=host.firstElementChild;
+  let picked=-1;
+  function show(i=-1){
+    picked=i;
+    svg.classList.toggle('reading',i>=0);
+    svg.querySelectorAll('.bar').forEach(b=>b.classList.toggle('on',+b.dataset.hour===i));
+    const h=i>=0?hours[i]:best;
+    if(!h){
+      label.textContent=text.time;value.className='';value.textContent=now.text;note.textContent=now.session;return;
+    }
+    label.textContent=i>=0?clock(i)+'–'+clock(i+1):text.best;
+    value.className=i>=0?(h.count?tone(h.net):'quiet'):'';
+    value.textContent=i>=0?(h.count?money(h.net):'—'):clock(best.i);
+    note.textContent=i>=0?(h.count?text.count(h.count)+' · '+text.rate+' '+Math.round(h.wins/h.count*100)+'%':text.none):money(h.net)+' · '+text.count(h.count);
+  }
+  const hourOf=e=>{const n=e.target.closest?.('.hit');return n?+n.dataset.hour:-1};
+  host.onpointermove=e=>{const i=hourOf(e);if(i!==picked)show(i)};
+  host.onpointerleave=host.onblur=()=>show();
+  host.onclick=e=>{const i=hourOf(e);if(i<0)return;show(i);if(hours[i].count)onPick(i,clock(i)+'–'+clock(i+1))};
+  host.onkeydown=e=>{
+    if(e.key==='Escape')show();
+    if(e.key==='Enter'&&picked>=0&&hours[picked].count)onPick(picked,clock(picked)+'–'+clock(picked+1));
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      e.preventDefault();
+      show(picked<0?(best?best.i:now.hour):(picked+(e.key==='ArrowRight'?1:23))%24);
+    }
+  };
+  show();
+}
