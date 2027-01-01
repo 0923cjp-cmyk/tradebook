@@ -175,6 +175,8 @@
       b.classList.toggle('active', b.getAttribute('data-lang-btn') === currentLang);
     });
     refreshLabels();
+    // An open sheet was written in the old language.
+    if(draw&&$('utility').open)$('utility').close();
     // Re-render dynamic views so JS-generated text updates too
     if (draw) render();
   }
@@ -366,7 +368,7 @@
     noteTimer=setTimeout(()=>whenIdle(()=>{
       if(!live||forgotten||writing||problems.size||revision===undefined||strategyRevision===undefined)return;
       const {uid,displayName,email,photoURL}=currentUser;
-      TBLocal.write({user:{uid,displayName,email,photoURL},trades,strategies,revision,strategyRevision,shots:TBVault.remembered(storage(),trades)}).catch(()=>{});
+      TBLocal.write({user:{uid,displayName,email,photoURL},trades,strategies,days:dayNotes,revision,strategyRevision,shots:TBVault.remembered(storage(),trades)}).catch(()=>{});
       try{localStorage.setItem('tradebook_device','in')}catch{}
     }),600);
   }
@@ -388,6 +390,51 @@
     const rows=snap.data()?.strategies??[];
     if(!Array.isArray(rows))throw Error('策略读取失败');
     return rows;
+  }
+  /* One note per trading day, in a cloud document of its own. A save sends only the days that changed,
+     so notes written on two devices never replace each other. */
+  let dayNotes={},noteTurn=0;
+  const unsentNotes=new Map(),NOTE_MAX=4000;
+  const noteOf=key=>dayNotes[key]?.text||'';
+  const cleanNotes=v=>Object.fromEntries(Object.entries(v&&typeof v==='object'?v:{})
+    .filter(([key,n])=>/^\d{4}-\d\d-\d\d$/.test(key)&&typeof n?.text==='string'&&n.text.trim())
+    .map(([key,n])=>[key,{text:n.text.slice(0,NOTE_MAX),at:Number(n.at)||0}]));
+  async function loadDays(){return cleanNotes((await storage().doc('days').get({source:'server'})).data()?.notes)}
+  // What the cloud holds, with this device's unsent notes on top.
+  function takeNotes(cloud){
+    const next={...cloud};
+    for(const key of unsentNotes.keys()){if(dayNotes[key])next[key]=dayNotes[key];else delete next[key]}
+    if(JSON.stringify(next)===JSON.stringify(dayNotes))return false;
+    dayNotes=next;noteTurn++;
+    return true;
+  }
+  function saveNote(key,value){
+    const text=value.trim().slice(0,NOTE_MAX);
+    if(text===noteOf(key))return false;
+    const next={...dayNotes};
+    if(text)next[key]={text,at:Date.now()};else delete next[key];
+    dayNotes=next;noteTurn++;
+    if(currentView==='calendar'||currentView==='dashboard')render();
+    if(demo)return true;
+    unsentNotes.set(key,text);
+    const owner=currentUser.uid;
+    enqueue('days',async()=>{
+      const sending=[...unsentNotes],ref=storage().doc('days');
+      if(!sending.length)return;
+      if(owner!==firebase.auth().currentUser?.uid)throw Error('账户已变化，请重新登录');
+      const gone=firebase.firestore.FieldValue.delete();
+      await window._db.runTransaction(async tx=>{
+        await tx.get(ref);
+        tx.set(ref,{notes:Object.fromEntries(sending.map(([day,text])=>[day,text?{text,at:Date.now()}:gone])),updatedAt:Date.now()},{merge:true});
+      });
+      for(const [day,text] of sending)if(unsentNotes.get(day)===text)unsentNotes.delete(day);
+    });
+    return true;
+  }
+  // Restoring or erasing a journal replaces every note at once.
+  async function replaceNotes(next){
+    if(!demo)await storage().doc('days').set({notes:next,updatedAt:Date.now()});
+    unsentNotes.clear();dayNotes=next;noteTurn++;
   }
   function statusChange(){
     $('cloud-alert').hidden=!problems.size&&!writing&&!offline;
@@ -500,7 +547,7 @@
     }
   }
 
-  let brokerLink,inbox,stopFollow;
+  let brokerLink,inbox,stopFollow,stopNotes;
   function setupFeed() {
     if(!window.TBLink){
       $('btn-sync').onclick=()=>showToast('同步服务未加载，请刷新后重试。','error');
@@ -550,6 +597,12 @@
         generation++;trades=latest;render();remember();
       });
       queue=job.catch(()=>{});
+    },()=>{});
+    stopNotes=storage().doc('days').onSnapshot(snap=>{
+      if(snap.metadata?.hasPendingWrites||snap.metadata?.fromCache)return;
+      if(!takeNotes(cleanNotes(snap.data()?.notes)))return;
+      if(currentView==='calendar'||currentView==='dashboard')render();else refreshDay();
+      remember();
     },()=>{});
     inbox=window.TBInbox?.start({owner:currentUser.uid,store:storage(),specs:CONTRACT_SPECS,
       getTrades:()=>trades,append:addTrades,notify:showToast});
@@ -978,7 +1031,7 @@
   }
   // Everything a page is drawn from. Equal inputs mean the page on screen is still right.
   const drawn={};
-  const inputsOf=view=>[generation,trades.length,strategies.length,currentLang,currentTheme,window.innerWidth,mode,
+  const inputsOf=view=>[generation,noteTurn,trades.length,strategies.length,currentLang,currentTheme,window.innerWidth,mode,
     +calDate,+(miniMonth||0),JSON.stringify(conditions),fmtDateOnly(new Date()),
     ...Array.from($('view-'+view)?.querySelectorAll('select,input')||[],el=>el.value)].join('|');
 
@@ -1750,7 +1803,9 @@
         loc('累计盈亏从最高点回落的最大金额。横条表示目前回撤占它的比例。','Largest fall from a cumulative P&L peak. The bar shows the current drawdown against it.','累計盈虧從最高點回落的最大金額。橫條表示目前回撤占它的比例。')]
     ];
     hints=metrics;
-    TBMotion.roll($('net-value'),valid?s.total:NaN,v=>Number.isFinite(v)?money(v):'—');
+    // Long figures take a smaller size instead of leaving the card, also while they count.
+    const net=$('net-value'),final=valid?money(s.total).length:1;
+    TBMotion.roll(net,valid?s.total:NaN,v=>{const text=Number.isFinite(v)?money(v):'—';net.style.setProperty('--n',Math.max(final,text.length));return text});
     $('net-value').className='net-value '+(s.total<-.0001?'drop':'');
     const streak=s.currentStreak;
     $('net-note').textContent=!valid?loc('导入或同步后，这里显示您的累计盈亏','Import or sync trades to see your result','匯入或同步後，這裡顯示您的累計盈虧'):
@@ -1877,7 +1932,7 @@
     const list=dialZones(),pick=$('dial-zone');
     pick.innerHTML=list.map(z=>`<option value="${z.id}">${z.text}</option>`).join('');
     pick.value=readZone().id;
-    $('dial-zone-name').textContent=readZone().text;
+    $('dial-zone-name').innerHTML=escapeHtml(readZone().text).replace(/^(UTC\S*)(\s.+)$/,'$1<i>$2</i>');
     dialSeen=true;
   }
   setInterval(()=>{
@@ -1999,10 +2054,10 @@
         if (d<1||d>days){body+=' <div class="cal-out">'+new Date(year,m,d).getDate()+'</div>'; continue}
         const list=byDay.get(key)||[], val=totalOf(list);
         week.push(...list);
-        const description=key+(list.length?' · '+money(val)+' · '+countText(list.length):'');
-        const amount = Math.abs(val)<1?money(val):Math.abs(val)>=10000?short(val):fmtMoney(val,val>0,0);
-        body+=`<button class="cal-square ${list.length?tone(val):''} ${key===today?'now':''}" ${list.length?'data-day="'+key+'" style="--heat:'+(Math.abs(val)/peak).toFixed(2)+'"':'disabled'} aria-label="${description}" title="${description}">
-          <span>${d}</span>${list.length?`<b>${amount}</b><small>${countText(list.length)}</small>`:''}</button>`;
+        const noted=!!dayNotes[key],description=key+(list.length?' · '+money(val)+' · '+countText(list.length):'')+(noted?' · '+loc('有笔记','has a note','有筆記'):'');
+        const size=Math.abs(val),amount=size<1?money(val):size>=10000?(val>0?'+$':'-$')+(size/1000).toFixed(size>=1e5?0:1)+'k':fmtMoney(val,val>0,0);
+        body+=`<button class="cal-square ${list.length?tone(val):''} ${key===today?'now':''} ${noted?'noted':''}" ${list.length?'data-day="'+key+'" style="--heat:'+(Math.abs(val)/peak).toFixed(2)+'"':noted?'data-day="'+key+'"':'disabled'} aria-label="${description}" title="${description}">
+          <span>${d}</span>${list.length?`<b style="--n:${amount.length}">${amount}</b><small>${countText(list.length)}</small>`:''}</button>`;
       }
       const weekTotal=totalOf(week);
       weeks.push(week);
@@ -2015,16 +2070,89 @@
       $('pocket-total').textContent=rows.length?money(sum):'';
     }else{
       const values=Array.from(byDay.values(),totalOf);
-      $('month-summary').innerHTML=`<strong class="${tone(sum)}">${rows.length?money(sum):'—'}</strong>
+      $('month-summary').innerHTML=`<strong style="--n:${money(sum).length}" class="${tone(sum)}">${rows.length?money(sum):'—'}</strong>
         <p>${countText(rows.length)} · ${byDay.size} ${loc('交易日','active days')}</p>
         <div class="duo-days"><span class="gain">${values.filter(v=>v>.0001).length} ${loc('天盈利','up')}</span><span class="drop">${values.filter(v=>v<-.0001).length} ${loc('天亏损','down','天虧損')}</span></div>`;
-      $('week-list').innerHTML=weeks.map((w,i)=>`<div class="weekly-line"><span>${loc('第 '+(i+1)+' 周','Week '+(i+1),'第 '+(i+1)+' 週')}</span><small>${countText(w.length)}</small><b class="${tone(totalOf(w))}">${w.length?money(totalOf(w)):'—'}</b></div>`).join('');
+      $('week-list').innerHTML=weeks.map((w,i)=>`<div class="weekly-line"><span>${loc('第 '+(i+1)+' 周','Week '+(i+1),'第 '+(i+1)+' 週')}</span><small>${countText(w.length)}</small><b class="${tone(totalOf(w))}">${w.length?Math.abs(totalOf(w))>=10000?fmtMoney(totalOf(w),true,0):money(totalOf(w)):'—'}</b></div>`).join('');
     }
   }
-  function showDay(date,list) {
-    const group=list.filter(tr=>isClosed(tr)&&keyOf(tr)===date).sort(sortByTime).reverse();
-    $('day-detail').innerHTML=`<div class="day-summary"><span>${countText(group.length)} · ${loc('已平仓','closed','已平倉')}</span><strong class="${tone(totalOf(group))}">${money(totalOf(group))}</strong></div>`+group.map(compactRow).join('');
-    openSheet('day',date);
+  /* One trading day: result, curve, figures, note, trades. The arrows step through the days of the same list. */
+  let dayOpen=null;
+  const dayTitle=key=>{
+    const d=new Date(key+'T12:00:00Z'),year=key.slice(0,4)===fmtDateOnly(new Date()).slice(0,4)?{}:{year:'numeric'};
+    if(currentLang==='en')return d.toLocaleDateString('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric',...year});
+    return d.toLocaleDateString(currentLang,{timeZone:'UTC',month:'long',day:'numeric',...year})+' '+d.toLocaleDateString(currentLang,{timeZone:'UTC',weekday:'short'});
+  };
+  // The journal can change while the sheet is open, so the list is looked up each time.
+  const dayList=()=>dayOpen.all?trades:dashboardList;
+  function dayRows(){return dayList().filter(tr=>isClosed(tr)&&keyOf(tr)===dayOpen.date).sort(sortByTime)}
+  function dayFigures(rows){
+    const s=calcStats(rows),fees=rows.reduce((n,tr)=>n+(Number(tr.fee)||0),0),size=rows.reduce((n,tr)=>n+(Number(tr.qty)||0),0);
+    const lots=rows.every(tr=>tr.asset==='futures'),best=rows.length?Math.max(...rows.map(computePnL)):0;
+    return [
+      [loc('总笔数','Total trades','總筆數'),s.count],
+      [loc('毛盈亏','Gross P&L','毛盈虧'),money(s.total+fees),tone(s.total+fees)],
+      [loc('盈利 / 亏损','Winners / Losers','盈利 / 虧損'),s.wins+' / '+s.losses],
+      [loc('手续费','Commissions','手續費'),fmtMoney(fees)],
+      [loc('胜率','Win rate','勝率'),s.winRate.toFixed(s.winRate%1?1:0)+'%'],
+      [loc('成交量','Volume','成交量'),fmtNum(size,Number.isInteger(size)?0:2)+(lots?loc(' 手','',' 口'):'')],
+      [loc('盈利因子','Profit factor','盈利因子'),s.wins||s.losses?ratio(s.profitFactor):'—'],
+      [best<0?loc('最小亏损','Smallest loss','最小虧損'):loc('最佳一笔','Best trade','最佳一筆'),money(best),tone(best)]
+    ];
+  }
+  function showDay(date,list,turn=0) {
+    keepNote();
+    dayOpen={date,all:list===trades,editing:false};
+    drawDay(turn);
+    if(!$('utility').open||$('day-detail').hidden)openSheet('day',dayTitle(date));
+    else $('sheet-title').textContent=dayTitle(date);
+    drawDayCurve(!turn);
+  }
+  function drawDay(turn=0){
+    const {date}=dayOpen,rows=dayRows(),net=totalOf(rows);
+    const keys=[...new Set([...dayList().filter(isClosed).map(keyOf),...Object.keys(dayNotes)])].sort(),at=keys.indexOf(date);
+    const step=(to,name,sign)=>`<button class="plain" data-day-to="${keys[to]||''}" ${keys[to]?'':'disabled'} aria-label="${name}" title="${name}">${icon(sign)}</button>`;
+    $('day-detail').innerHTML=`<div class="day-head">
+        <div class="day-net"><span>${loc('净盈亏','Net P&L','淨盈虧')}</span><strong class="${tone(net)}">${rows.length?money(net):'—'}</strong></div>
+        <div class="day-steps">${step(at-1,loc('前一个交易日','Previous day','前一個交易日'),'ChevronLeft')}${step(at+1,loc('后一个交易日','Next day','後一個交易日'),'ChevronRight')}</div>
+        <button class="btn" id="day-write">${icon('NotebookPen')}<span></span></button>
+      </div>
+      <div id="day-note"></div>
+      ${rows.length?`<div class="day-board">
+        <div class="day-curve"><div class="plot" id="day-plot" tabindex="0" role="group" aria-label="${loc('当日盈亏曲线，可用左右箭头查看','Running P&L of the day. Use the arrow keys','當日盈虧曲線，可用左右箭頭查看')}"></div></div>
+        <dl class="day-figures">${dayFigures(rows).map(([name,value,kind])=>`<div><dt>${name}</dt><dd class="${kind||''}">${value}</dd></div>`).join('')}</dl>
+      </div>
+      <h3 class="day-list">${loc('交易明细','Trades','交易明細')}</h3>`+rows.map(compactRow).join(''):''}`;
+    drawNote();
+    if(turn&&!TBMotion.still())$('day-detail').animate([{opacity:0,transform:`translateX(${turn*18}px)`},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.32,.72,0,1)'});
+  }
+  function drawNote(){
+    const {date,editing}=dayOpen,text=noteOf(date),box=$('day-note'),write=$('day-write');
+    write.hidden=editing;
+    write.lastElementChild.textContent=text?loc('改笔记','Edit note','改筆記'):loc('写笔记','Add note','寫筆記');
+    box.innerHTML=editing?`<textarea id="day-text" maxlength="${NOTE_MAX}" rows="4" placeholder="${loc('今天做对了什么，哪里要改','What worked today, and what to change','今天做對了什麼，哪裡要改')}"></textarea>
+      <div><small>${loc('关掉窗口也会自动保存','Closing the window saves it too','關掉視窗也會自動儲存')}</small><button class="btn primary" id="day-done">${loc('完成','Done','完成')}</button></div>`:
+      text?`<p>${escapeHtml(text)}</p>`:'';
+    box.hidden=!editing&&!text;
+    if(editing){$('day-text').value=text;$('day-text').focus({preventScroll:true})}
+  }
+  function keepNote(){
+    if(!dayOpen?.editing)return;
+    dayOpen.editing=false;
+    saveNote(dayOpen.date,$('day-text')?.value??noteOf(dayOpen.date));
+  }
+  function refreshDay(){if(dayOpen&&!dayOpen.editing&&$('utility').open&&!$('day-detail').hidden){drawDay();drawDayCurve()}}
+  function drawDayCurve(reveal=false){
+    const host=$('day-plot');
+    if(!host||!dayOpen)return;
+    const rows=dayRows(),data=[0],labels=[{short:fmtDate(rows[0].entryDate).slice(11,16),full:loc('开始','Start','開始')}];
+    let sum=0;
+    for(const tr of rows){
+      sum+=computePnL(tr);data.push(sum);
+      labels.push({short:fmtDate(when(tr)).slice(11,16),full:fmtDate(when(tr)).slice(11,16)+' · '+tr.symbol+' '+money(computePnL(tr))});
+    }
+    plotJournalChart(host,{reveal,labels,split:true,format:money,compact:short,escape:escapeHtml,empty:emptyNote(),
+      series:[{data,name:loc('累计','Running','累計'),color:sum<0?'var(--coral)':'var(--mint)'}]});
   }
 
   // Report views use the same local SVG renderer, even when external CDNs are unavailable.
@@ -2094,17 +2222,19 @@
   function refreshLabels() {
     $$('[data-placeholder]').forEach(el=>el.placeholder=loc(...el.dataset.placeholder.split('|')));
     $$('[data-label]').forEach(el=>el.textContent=loc(...el.dataset.label.split('|')));
+    if(currentUser)TBFirms.pass();
     $$('.nav-item[data-view]').forEach(el=>el.title=t('nav.'+el.dataset.view));
     if (currentUser) {
       $('user-name').textContent=demo?loc('演示账户','Demo account','演示帳戶'):currentUser.displayName||'Trader';
       $('user-note').hidden=!demo;
       $('user-note').textContent=loc('仅本次体验','Temporary session','僅本次體驗');
     }
-    if($('utility').open)$('utility').close();
   }
   function wireOverview() {
+    TBFirms.start({loc,icon,escape:escapeHtml,notify:showToast,open:()=>navTo('firms')});
     TBMotion.start();
     const utility=$('utility');
+    utility.addEventListener('close',()=>{keepNote();dayOpen=null});
     $('shade').onclick=closeNav;
     $('dial-zone').onchange=e=>{
       dialZone=e.target.value;
@@ -2160,6 +2290,9 @@
         drawDial(dashboardList.filter(isClosed));
       }
       if(d.day)showDay(d.day,btn.closest('#pocket-days')?dashboardList:trades);
+      if(d.dayTo)showDay(d.dayTo,dayList(),d.dayTo>dayOpen.date?1:-1);
+      if(btn.id==='day-write'){dayOpen.editing=true;drawNote()}
+      if(btn.id==='day-done'){keepNote();refreshDay()}
       if(d.trade){
         utility.close();openDetail(d.trade);
       }
@@ -2179,6 +2312,7 @@
       for(const entry of entries) if(entry.contentRect.width) {
         if(entry.target.drawnSize===entry.target.clientWidth+'x'+entry.target.clientHeight)continue;
         if(entry.target.id==='performance')drawPerformance();
+        else if(entry.target.id==='day-detail')drawDayCurve();
         else if(entry.target.id==='hour-chart')hoursSoon();
         else if(entry.target.id==='plan-page'){if($('plan-chart')&&$('plan-chart').drawnSize!==$('plan-chart').clientWidth+'x'+$('plan-chart').clientHeight)drawPlanChart(false)}
         else renderStrategyCompareChart();
@@ -2188,6 +2322,7 @@
     resize.observe($('strategy-compare-chart'));
     resize.observe($('hour-chart'));
     resize.observe($('plan-page'));
+    resize.observe($('day-detail'));
   }
 
   // ================================================================
@@ -2564,8 +2699,10 @@
   function render() {
     paint();
     drawn[currentView]=inputsOf(currentView);
+    refreshDay();
   }
   function paint() {
+    if(currentView==='firms')return TBFirms.draw();
     if(currentView==='learning')return renderLearning();
     if(currentView==='leaderboard')return renderLeaderboard();
     if (currentView === 'strategies') { renderStrategies(); return; }
@@ -3051,7 +3188,7 @@
       $('import-zone').add(new Option(localZone,localZone));
     $('import-zone').value=localZone;
     const counts=(pairs)=>pairs.map(([label,n])=>`<div><b>${escapeHtml(n)}</b><small>${label}</small></div>`).join('');
-    const totals=(rows,plans)=>counts([['交易记录',rows.length],['原始截图',TBVault.count(rows)],['交易策略',plans?.length??'保留']]);
+    const totals=(rows,plans,days)=>counts([['交易记录',rows.length],['原始截图',TBVault.count(rows)],['交易策略',plans?.length??'保留'],['每日笔记',days?Object.keys(days).length:'保留']]);
     function status(msg,error=false){
       const el=$('transfer-status');
       el.hidden=!msg;el.textContent=msg;el.classList.toggle('bad',error);
@@ -3077,7 +3214,7 @@
       $('transfer-demo').hidden=!demo;
       $('transfer-in').hidden=out;$('transfer-out').hidden=!out;
       $('tab-in').setAttribute('aria-pressed',!out);$('tab-out').setAttribute('aria-pressed',out);
-      $('backup-counts').innerHTML=totals(trades,strategies);
+      $('backup-counts').innerHTML=totals(trades,strategies,dayNotes);
       if(!box.open)box.showModal();
       box.querySelector('.transfer-content').scrollTop=0;
     }
@@ -3089,11 +3226,11 @@
     box.onclose=clear;
 
     async function backup(zip,prefix='',say=status){
-      const rows=structuredClone(trades),plans=structuredClone(strategies);
+      const rows=structuredClone(trades),plans=structuredClone(strategies),days=structuredClone(dayNotes);
       say('正在打包，并逐张校验截图…');
-      const data=await TBVault.create(rows,plans,zip);
+      const data=await TBVault.create(rows,plans,zip,days);
       const check=await TBVault.restore(data,zip);
-      if(JSON.stringify(check.trades)!==JSON.stringify(rows)||JSON.stringify(check.strategies)!==JSON.stringify(plans))
+      if(JSON.stringify(check.trades)!==JSON.stringify(rows)||JSON.stringify(check.strategies)!==JSON.stringify(plans)||JSON.stringify(check.days)!==JSON.stringify(days))
         throw Error('回读核对失败，请保留当前页面');
       const a=document.createElement('a'),ext=zip?'zip':'json';
       a.download='TradeBook-'+prefix+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.'+ext;
@@ -3134,12 +3271,12 @@
           $('excel-sheet').value=parsed.sheet;
         }
         const {fresh,duplicates}=b?{fresh:b.trades,duplicates:0}:TBBrokers.merge(trades,parsed);
-        const replace=!!b&&(trades.length>0||b.strategies&&strategies.length>0);
-        const blocked=!fresh.length&&(!b||!b.strategies?.length);
+        const replace=!!b&&(trades.length>0||b.strategies&&strategies.length>0||b.days&&Object.keys(dayNotes).length>0);
+        const blocked=!fresh.length&&(!b||!b.strategies?.length&&!Object.keys(b.days||{}).length);
         plan={version:generation,rows:fresh,b,replace,blocked,owner:currentUser.uid};
         $('report-name').textContent=b?(b.legacy?'旧版 TradeBook · 格式已检查，无历史校验码':'TradeBook · SHA-256 校验通过'):
           [parsed.source,modes[parsed.mode],parsed.accounts?.length?parsed.accounts.length+' 个账户':''].filter(Boolean).join('  ·  ');
-        $('preview-counts').innerHTML=b?totals(fresh,b.strategies):counts([['新增交易',fresh.length],['重复或相似',duplicates],['跳过行数',parsed.skipped]]);
+        $('preview-counts').innerHTML=b?totals(fresh,b.strategies,b.days):counts([['新增交易',fresh.length],['重复或相似',duplicates],['跳过行数',parsed.skipped]]);
         const net=totalOf(fresh),fees=fresh.reduce((sum,t)=>sum+(Number(t.fee)||0),0);
         $('preview-net').hidden=!fresh.length;
         $('preview-net').innerHTML=`<span>已平仓净盈亏 <b class="${net>0?'gain':net<0?'drop':'neutral'}">${fmtMoney(net,true)}</b></span><span>手续费合计 <b>${fmtMoney(fees)}</b></span>`;
@@ -3198,7 +3335,9 @@
         if(!demo)await enqueue(null,async()=>{
           if(!active())throw Error('云端版本或保存状态变化，请先备份再核对');
           await persist(next,p.owner,active,p.b?.strategies??null);
+          if(p.b?.days)await replaceNotes(cleanNotes(p.b.days));
         });
+        else if(p.b?.days)await replaceNotes(cleanNotes(p.b.days));
         generation++;
         trades=next;
         if(p.b?.strategies)strategies=p.b.strategies;
@@ -3219,7 +3358,8 @@
     const form=$('wipe'),go=$('wipe-go'),code=$('wipe-code'),plans=$('wipe-plans'),sheet=$('utility');
     let armed=null,busy=false;
     const say=(text='',bad=false)=>{$('wipe-say').hidden=!text;$('wipe-say').textContent=text;$('wipe-say').classList.toggle('bad',bad)};
-    const some=()=>trades.length||plans.checked&&strategies.length;
+    const noted=()=>Object.keys(dayNotes).length;
+    const some=()=>trades.length||noted()||plans.checked&&strategies.length;
     function label(){
       go.textContent=armed?loc('确认清除','Erase now','確認清除'):loc('备份并继续','Back up and continue','備份並繼續');
       go.classList.toggle('filled',!!armed);
@@ -3228,10 +3368,12 @@
     function lock(state){busy=state;code.disabled=plans.disabled=state||!!armed;label()}
     prepareWipe=()=>{
       form.reset();armed=null;say();lock(false);
-      const shots=TBVault.count(trades);
-      $('wipe-what').textContent=trades.length?loc(`将清除全部 ${trades.length} 笔交易${shots?`和 ${shots} 张截图`:''}。清除前会先下载一份完整备份，以后可以用它恢复。`,
-        `This erases all ${trades.length} trades${shots?` and ${shots} screenshots`:''}. A full backup is downloaded first, and it can bring everything back.`,
-        `將清除全部 ${trades.length} 筆交易${shots?`和 ${shots} 張截圖`:''}。清除前會先下載一份完整備份，以後可以用它還原。`):loc('目前没有交易记录。','There are no trades.','目前沒有交易記錄。');
+      const shots=TBVault.count(trades),notes=noted();
+      const parts=[[trades.length,' 笔交易',' trades',' 筆交易'],[shots,' 张截图',' screenshots',' 張截圖'],[notes,' 条每日笔记',' daily notes',' 條每日筆記']].filter(p=>p[0]);
+      const list=i=>parts.map(p=>p[0]+p[i]);
+      $('wipe-what').textContent=parts.length?loc(`将清除全部 ${list(1).join('、')}。清除前会先下载一份完整备份，以后可以用它恢复。`,
+        `This erases all ${list(2).join(', ')}. A full backup is downloaded first, and it can bring everything back.`,
+        `將清除全部 ${list(3).join('、')}。清除前會先下載一份完整備份，以後可以用它還原。`):loc('目前没有交易记录。','There are no trades.','目前沒有交易記錄。');
     };
     code.oninput=()=>{say();label()};
     plans.onchange=label;
@@ -3266,8 +3408,10 @@
           if(!active())throw Error(loc('日志刚刚有变化，请重新操作','The journal just changed. Please start again','日誌剛剛有變化，請重新操作'));
           const pieces=await TBVault.pieces(storage()).catch(()=>[]);
           await persist([],plan.owner,active,erasePlans?[]:null);
+          await replaceNotes({});
           await TBVault.discard(pieces).catch(()=>{});
         });
+        else await replaceNotes({});
         generation++;
         trades=[];
         if(erasePlans)strategies=[];
@@ -3679,8 +3823,10 @@
       live=false;
       gate=new Promise(done=>openGate=done);
       ({trades,strategies,revision,strategyRevision}=saved);
+      dayNotes=cleanNotes(saved.days);
       saved.held=trades.slice();
-    }else [trades,strategies]=demo?exampleJournal():await Promise.all([loadTrades(),loadStrategies()]);
+    }else if(demo)[trades,strategies]=exampleJournal();
+    else [trades,strategies,dayNotes]=await Promise.all([loadTrades(),loadStrategies(),loadDays().catch(()=>({}))]);
     leaderboard=demo?LB_DEFAULT.map(x=>({...x})):loadLeaderboard();
     wireEvents();
     wireOverview();
@@ -3726,7 +3872,7 @@
   async function goLive(user,wait=3000){
     currentUser=user;
     try{
-      const [book,plans]=await Promise.all([getTradeRef().get({source:'server'}),getStrategyRef().get({source:'server'})]);
+      const [book,plans,notes]=await Promise.all([getTradeRef().get({source:'server'}),getStrategyRef().get({source:'server'}),loadDays().catch(()=>null)]);
       const seen=book.data()?.updatedAt??null,plansSeen=plans.data()?.updatedAt??null;
       if(saved?.shots)TBVault.adopt(storage(),saved.held,saved.shots);
       const edited=generation>0,newBook=seen!==revision,newPlans=plansSeen!==strategyRevision;
@@ -3737,7 +3883,8 @@
       if(latest)trades=edited?TBLocal.merge(base.trades,trades,latest):latest;
       if(latestPlans)strategies=edited?TBLocal.merge(base.strategies,strategies,latestPlans):latestPlans;
       revision=seen;strategyRevision=plansSeen;
-      if(latest||latestPlans){generation++;updateStrategyDropdown();render()}
+      const noted=notes&&takeNotes(notes);
+      if(latest||latestPlans||noted){if(latest||latestPlans)generation++;updateStrategyDropdown();render()}
       offline=false;live=true;openGate();
       saved=null;
       refreshLabels();
@@ -3860,7 +4007,7 @@
     firebase.initializeApp(config);
     const auth=firebase.auth();
     window._db=firebase.firestore();
-    window.signOutUser=async()=>{inbox?.stop();stopFollow?.();brokerLink?.pause();if(location.origin==='https://tradebook-journal-d5n.pages.dev')try{await fetch('/api/broker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'exit'}),signal:AbortSignal.timeout(3000)})}catch{}
+    window.signOutUser=async()=>{inbox?.stop();stopFollow?.();stopNotes?.();brokerLink?.pause();if(location.origin==='https://tradebook-journal-d5n.pages.dev')try{await fetch('/api/broker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'exit'}),signal:AbortSignal.timeout(3000)})}catch{}
       await forget();
       return auth.signOut().then(()=>location.reload()).catch(()=>showToast(loc('退出失败，请重试','Unable to sign out'),'error'));};
     loginButton.onclick=()=>{

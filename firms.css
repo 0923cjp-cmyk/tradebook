@@ -1,0 +1,195 @@
+/* The pass: a dark card with a tear line, the same in the sidebar and at the top of the offers page.
+   It stays dark in both themes, so the foil code reads the same everywhere. */
+.pass{
+  --foil:linear-gradient(104deg,#ffdfb0,#ffbfd2 27%,#c6c0ff 52%,#9fe0ff 76%,#c4ffd8);
+  --cut:118px;position:relative;color:#fff;border-radius:22px;background:radial-gradient(130% 90% at 88% 0,#3b3a52,transparent 62%),linear-gradient(#232329,#131316);
+  -webkit-mask:radial-gradient(circle 8px at 0 var(--cut),#0000 7.5px,#000 8px),radial-gradient(circle 8px at 100% var(--cut),#0000 7.5px,#000 8px);-webkit-mask-composite:source-in;
+  mask:radial-gradient(circle 8px at 0 var(--cut),#0000 7.5px,#000 8px),radial-gradient(circle 8px at 100% var(--cut),#0000 7.5px,#000 8px);mask-composite:intersect
+}
+.pass:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .5px #ffffff2b;pointer-events:none}
+[data-theme=dark] .pass{background:radial-gradient(130% 90% at 88% 0,#4a4868,transparent 62%),linear-gradient(#303039,#1d1d22)}
+.foil{background:var(--foil);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:-.03em}
+.pass button{font:inherit;color:inherit;border:0;cursor:pointer}
+.firm-logo{display:block;flex:none;width:var(--s);height:var(--s);border-radius:25%;background:url("firms.webp?v=47dfc15a") calc(var(--x)*20%) calc(var(--y)*25%)/600% 500%;box-shadow:inset 0 0 0 .5px #ffffff2e}
+
+/* ---------- In the sidebar */
+#promo{flex:none;margin:auto 2px 0;padding:15px 14px 13px;--cut:101px}
+.promo-open{position:absolute;inset:0;background:none;border-radius:22px}
+.promo-open:focus-visible{outline:3px solid var(--accent-border);outline-offset:-3px}
+#promo>:not(.promo-open){position:relative;pointer-events:none}
+.promo-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.promo-top strong{font-size:15.5px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+.promo-top small{font-size:11px;color:#ffffffb0;border-radius:5px;padding:1px 5px;background:#ffffff1f;flex:none}
+.promo-faces{display:flex;align-items:center;margin:11px 0 0}
+.promo-faces{gap:7px}
+.promo-faces .firm-logo{transition:transform .35s var(--spring)}
+.promo-faces span{margin-left:auto;font-size:13px;font-weight:600;color:#ffffffb8}
+#promo:hover .promo-faces .firm-logo{transform:translateY(-2px)}
+.promo-code{display:flex;align-items:flex-end;justify-content:space-between;margin-top:17px;padding-top:12px;border-top:1.5px dashed #ffffff33}
+.promo-code small{display:block;font-size:12px;line-height:1.3;color:#ffffffb0}
+.promo-code b{display:block;font-size:34px;line-height:1.05}
+.promo-code button{pointer-events:auto;display:flex;align-items:center;gap:5px;height:34px;padding:0 13px 0 10px;border-radius:99px;background:#fff;color:#111;font-size:14px;font-weight:600;margin-bottom:2px;transition:transform .35s var(--spring)}
+.promo-code button:active,.pass-copy:active{transform:scale(.95)}
+.promo-code .ico{width:15px;height:15px;stroke-width:2.3}
+#promo>p{margin:3px 0 0;font-size:12.5px;color:#ffffffc4}
+.nav~.rail-end{margin-top:0;padding-top:12px}
+.nav-item .ico.out{margin-left:auto;width:16px;height:16px;color:var(--text-3)}
+#app .sidebar .discord .ico:first-child{color:#5865f2}
+.nav-item[hidden]{display:none!important}
+a.nav-item{text-decoration:none}
+/* Shorter windows keep the code and drop the rest. */
+@media(min-width:801px) and (max-height:830px){#promo{--cut:-20px;padding:12px 14px}.promo-faces,#promo>p,.promo-code small{display:none}.promo-code{align-items:center;margin-top:3px;padding-top:0;border:0}.promo-top small{position:absolute;right:0;top:0}.promo-code b{font-size:30px}}
+@media(min-width:801px) and (max-height:740px){.promo-top{display:none}#app .sidebar .nav-item{height:39px}#app .sidebar .theme-toggle{margin-block:8px 10px}}
+/* A folded sidebar shows the code alone. */
+@media(min-width:1140px){.slim #promo{padding:0;width:48px;height:48px;border-radius:16px;--cut:-20px;margin:auto auto 0;display:grid;place-items:center}.slim #promo>:not(.promo-open):not(.promo-code),.slim .promo-code :is(small,button),.slim .discord .out{display:none}.slim .promo-code{display:block;margin:0;padding:0;border:0}.slim .promo-code b{font-size:21px}}
+@media(min-width:801px) and (max-width:1139px){body:not(.show-nav) #promo{padding:0;width:48px;height:48px;border-radius:16px;--cut:-20px;margin:auto auto 0;display:grid;place-items:center}body:not(.show-nav) #promo>:not(.promo-open):not(.promo-code),body:not(.show-nav) .promo-code :is(small,button),body:not(.show-nav) .discord .out{display:none}body:not(.show-nav) .promo-code{display:block;margin:0;padding:0;border:0}body:not(.show-nav) .promo-code b{font-size:21px}}
+@media(max-width:800px){
+  #promo{order:-1;margin:0 0 16px;padding:16px 18px 14px;--cut:103px}
+  .promo-top strong{font-size:17px}
+  .promo-faces .firm-logo{--s:36px!important}
+  #app .sidebar .nav~.rail-end .nav-item[data-pop=settings]:has(+.discord:not([hidden])){border-radius:0!important}
+  #app .sidebar .discord{border-radius:0 0 20px 20px!important}
+  #app .sidebar .discord .ico:first-child{background:#5865f2;color:#fff!important}
+  #app .sidebar .discord .ico.out{background:none;color:var(--text-3)!important;width:18px;height:18px;padding:0}
+}
+
+/* ---------- The offers page */
+.pass-wide{display:grid;grid-template-columns:minmax(0,1fr) 268px;border-radius:var(--r);--cut:50%;
+  -webkit-mask:radial-gradient(circle 11px at calc(100% - 268px) 0,#0000 10.5px,#000 11px),radial-gradient(circle 11px at calc(100% - 268px) 100%,#0000 10.5px,#000 11px);-webkit-mask-composite:source-in;
+  mask:radial-gradient(circle 11px at calc(100% - 268px) 0,#0000 10.5px,#000 11px),radial-gradient(circle 11px at calc(100% - 268px) 100%,#0000 10.5px,#000 11px);mask-composite:intersect}
+.pass-main{padding:30px 0 28px 36px;min-width:0;overflow:hidden}
+.pass-main>:not(.pass-wall){margin-right:36px}
+.pass-main h2{font-size:clamp(26px,2.500vw,36px);line-height:1.2;color:#fff;letter-spacing:-.025em}
+.pass-main>p{margin:10px 0 0;font-size:16px;line-height:1.6;color:#ffffffc9;max-width:42em}
+.pass-main ol{display:flex;flex-wrap:wrap;gap:10px 28px;margin:22px 0 0;padding:0;list-style:none;counter-reset:n}
+.pass-main li{display:flex;gap:10px;align-items:flex-start;counter-increment:n;font-size:15px;line-height:24px;color:#ffffffe8}
+.pass-main li:before{content:counter(n);flex:none;width:24px;height:24px;border-radius:50%;background:#ffffff24;text-align:center;font-weight:650;font-size:13.5px}
+.pass-wall{display:flex;gap:10px;margin-top:24px;-webkit-mask:linear-gradient(90deg,#000 72%,#0000);mask:linear-gradient(90deg,#000 72%,#0000)}
+.pass-code{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 20px 22px;border-left:1.5px dashed #ffffff38}
+.pass-code>span{font-size:14px;color:#ffffffb8}
+.pass-code>b{font-size:72px;line-height:1.02;padding:0 .06em}
+.pass-code>p{margin:4px 0 14px;font-size:15px;color:#ffffffe0}
+.pass-copy{display:flex;align-items:center;gap:7px;height:44px;padding:0 24px 0 19px;border-radius:99px;background:#fff;color:#111!important;font-size:16px!important;font-weight:600!important;transition:transform .35s var(--spring)}
+.pass-copy .ico{width:18px;height:18px;stroke-width:2.2}
+.pass-code a{margin-top:11px;text-decoration:underline;font-size:13.5px;color:#ffffffc4;text-underline-offset:3px;text-decoration-color:#ffffff55}
+.ad-note,.risk-note{font-size:13.5px;line-height:1.6;color:var(--text-2);margin:12px 6px 0}
+.ad-note b{font-weight:600;font-size:12px;border-radius:5px;padding:2px 6px;background:var(--fill);color:var(--text-1);margin-right:8px}
+.risk-note{margin:30px 6px 8px}
+.firm-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin:20px 0 0}
+#app .firm-tabs{flex:none;max-width:100%;overflow-x:auto;scrollbar-width:none}
+#app .firm-tabs button{white-space:nowrap;padding:8px 15px;min-height:38px;flex:none}
+.firm-tabs small{margin-left:5px;font-size:12.5px;font-weight:500;color:var(--text-2)}
+.firm-wants{display:flex;gap:8px;flex-wrap:wrap}
+.firm-wants button{display:flex;align-items:center;gap:5px;height:38px;padding:0 15px 0 11px;border:0;border-radius:99px;background:var(--fill);color:var(--text-0);font:500 14.5px var(--font);cursor:pointer;transition:background-color .2s}
+.firm-wants button .ico{width:16px;height:16px;color:var(--text-2);stroke-width:2.3}
+.firm-wants button[aria-pressed=true]{background:var(--accent-soft);color:var(--link)}
+.firm-wants button[aria-pressed=true] .ico{color:var(--accent)}
+.firm-group{margin-top:30px}
+.group-head{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;margin:0 6px 14px}
+.group-head h2{font-size:23px;letter-spacing:-.02em}
+.group-head h2 span{margin-left:8px;font-size:17px;font-weight:600;color:var(--text-3)}
+.group-head p{margin:0;font-size:15px;color:var(--text-2)}
+.firm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(308px,1fr));gap:var(--g);align-items:start}
+.firm-card{display:flex;flex-direction:column;background:var(--tile);border-radius:24px;box-shadow:var(--rimlight);padding:20px 20px 18px;min-height:100%;content-visibility:auto;contain-intrinsic-size:auto 250px}
+.firm-card header{display:flex;align-items:center;gap:13px}
+.firm-card header>div{flex:1;min-width:0}
+.firm-card h3{font:650 17px/1.3 var(--font);margin:0;letter-spacing:-.015em;color:var(--text-0);overflow-wrap:anywhere}
+.stars{display:flex;align-items:center;gap:4px;margin:3px 0 0;font-size:14px;color:var(--text-2)}
+.stars b{font-weight:650;color:var(--text-0)}
+.stars .ico{width:15px;height:15px;color:var(--orange);fill:var(--orange)}
+.firm-card .off{flex:none;text-align:right;font-size:31px;font-weight:750;line-height:1;letter-spacing:-.045em;color:var(--green-strong);font-variant-numeric:tabular-nums}
+.firm-card .off small{display:block;margin-top:3px;font-size:12.5px;font-weight:650;letter-spacing:.02em;color:var(--text-2)}
+.firm-card .off.word{font-size:19px;letter-spacing:-.02em;max-width:4.5em;line-height:1.2}
+.terms{margin:15px 0 0;font-size:15.5px;line-height:1.5;color:var(--text-0)}
+.firm-card details{margin-top:8px;font-size:14.5px}
+.firm-card summary{display:inline-flex;align-items:center;gap:3px;cursor:pointer;color:var(--link);font-weight:500;list-style:none;min-height:28px;border-radius:8px}
+.firm-card summary::-webkit-details-marker{display:none}
+.firm-card summary .ico{width:16px;height:16px;transition:transform .3s var(--spring)}
+.firm-card details[open] summary .ico{transform:rotate(180deg)}
+.firm-card ul{list-style:none;margin:4px 0 0;padding:0}
+.firm-card li{display:flex;gap:10px;padding:8px 0;border-top:.5px solid var(--border);line-height:1.45;color:var(--text-1)}
+.firm-card li b{flex:none;min-width:46px;font-weight:650;color:var(--green-strong)}
+.facts{margin:14px 0 0;font-size:14px;line-height:1.6}
+.facts div{display:flex;gap:10px}
+.facts dt{flex:none;color:var(--text-3)}
+.facts dd{margin:0;min-width:0;color:var(--text-1)}
+.notes{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 0}
+.notes>span{display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:1.3;padding:4px 9px;border-radius:8px;background:var(--fill);color:var(--text-1)}
+.notes .ico{width:14px;height:14px;stroke-width:2.2}
+.notes .warn,.notes .ends.soon{background:var(--yellow-soft);color:var(--yellow)}
+.firm-card footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:17px}
+.code{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 13px;border:1.5px dashed var(--border-strong);border-radius:12px;background:none;color:var(--text-0);font:650 15.5px var(--font);letter-spacing:.035em;cursor:pointer;transition:background-color .2s,transform .35s var(--spring)}
+.code:hover{background:var(--fill)}.code:active{transform:scale(.97)}
+.code .ico{width:16px;height:16px;color:var(--accent);stroke-width:2.2}
+.code.none{border:0;padding:0;cursor:default;font-weight:500;font-size:14px;letter-spacing:0;color:var(--text-2);background:none}
+#app .firm-card .btn{display:inline-flex;align-items:center;gap:4px;min-height:42px;padding:8px 15px 8px 18px;text-decoration:none;white-space:nowrap;margin-left:auto}
+.firm-card .btn .ico{width:17px;height:17px;stroke-width:2.3}
+.firm-card.bare footer{padding-top:14px}
+.discord-join .ico:first-child{color:#5865f2!important}
+#view-firms .blank-state{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:30px}
+@media(max-width:1180px){.pass-main li{flex-basis:100%}.pass-main ol{gap:8px}}
+@media(max-width:800px){
+  .pass-wide{grid-template-columns:1fr;border-radius:28px;-webkit-mask:none;mask:none}
+  .pass-main{padding:24px 0 20px 22px}.pass-main>:not(.pass-wall){margin-right:22px}.pass-wall{margin-top:20px;gap:9px}.pass-main h2{font-size:26px}.pass-main>p{font-size:15.5px}
+  .pass-code{display:grid;grid-template-columns:1fr auto;align-items:center;justify-items:start;text-align:left;border-left:0;border-top:1.5px dashed #ffffff38;margin:0 22px;padding:16px 0 20px;gap:0 14px}
+  .pass-code>b{font-size:54px;grid-column:1}.pass-code>p{grid-column:1;margin:2px 0 0}
+  .pass-copy{grid-column:2;grid-row:2;height:46px}.pass-code a{grid-column:1/-1;margin-top:8px;padding:4px 0}
+  .firm-bar{margin-inline:-16px}
+  #app .firm-tabs{margin:0 0 0 16px;max-width:calc(100% - 16px);border-radius:99px 0 0 99px;padding-right:16px}
+  .firm-tabs small{margin-left:4px}
+  .firm-wants{padding:0 16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  .firm-wants button{flex:none}
+  .firm-grid{grid-template-columns:1fr;gap:12px}
+  .firm-group{margin-top:26px}.group-head h2{font-size:22px}
+  .firm-card{padding:18px}
+}
+
+/* ---------- One trading day */
+#utility:has(#day-detail:not([hidden])){width:min(920px,calc(100vw - 32px))}
+.day-head{display:flex;align-items:center;gap:12px}
+.day-net{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+.day-net span{font-size:16px;color:var(--text-2)}
+.day-net strong{font-size:32px;font-weight:700;letter-spacing:-.035em;line-height:1.15;font-variant-numeric:tabular-nums}
+.day-steps{display:flex;gap:2px;margin-left:auto;order:2}
+.day-steps .plain{width:40px;height:40px;display:grid;place-items:center;color:var(--accent)}
+.day-steps .ico{width:21px;height:21px;stroke-width:2.3}
+.day-steps :disabled{opacity:.3}
+#day-write{order:1;margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px}
+#day-write+*{margin-left:0}
+.day-head:has(#day-write:not([hidden])) .day-steps{margin-left:0}
+#day-write .ico{width:17px;height:17px}
+#day-write[hidden]{display:none}
+#day-note{margin-top:14px;background:var(--cell);border-radius:20px;padding:14px 18px}
+#day-note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.65;color:var(--text-0)}
+#day-note textarea{display:block;width:100%;min-height:112px;max-height:42vh;border:0;outline:0;resize:vertical;background:none;color:var(--text-0);font:400 16px/1.65 var(--font);padding:2px 0}
+#day-note:has(textarea:focus){box-shadow:inset 0 0 0 2.5px var(--accent)}
+#day-note>div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+#day-note small{font-size:13.5px;color:var(--text-2)}
+.day-board{display:grid;grid-template-columns:minmax(0,1.050fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.day-curve{background:var(--cell);border-radius:20px;padding:16px 14px 10px 12px;min-height:250px;display:flex}
+#day-plot{flex:1;min-width:0;min-height:0;position:relative}
+.day-figures{display:grid;grid-template-columns:1fr 1fr;margin:0;background:var(--cell);border-radius:20px;padding:4px 20px}
+.day-figures>div{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:8px 0;min-width:0}
+.day-figures>div:nth-child(odd){padding-right:14px}
+.day-figures>div:nth-child(n+3){border-top:.5px solid var(--border)}
+.day-figures dt{font-size:13.5px;color:var(--text-2)}
+.day-figures dd{margin:0;font-size:18px;font-weight:650;letter-spacing:-.02em;color:var(--text-0);font-variant-numeric:tabular-nums;white-space:nowrap}
+.day-figures dd.gain{color:var(--green-strong)}.day-figures dd.drop{color:var(--red-strong)}
+.day-list{font:600 15px var(--font);color:var(--text-2);margin:20px 4px 9px}
+.sheet .day-list+.compact-row{border-radius:20px 20px 0 0}.sheet .day-list+.compact-row:last-child{border-radius:20px}
+.cal-square.noted:after{content:"";position:absolute;right:8px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--tile)}
+.cal-square.noted{position:relative}
+#pocket-days .cal-square.noted:after{width:5px;height:5px;right:5px;top:5px;box-shadow:none}
+@media(max-width:700px){
+  #utility:has(#day-detail:not([hidden])){width:auto}
+  .day-board{grid-template-columns:1fr}
+  .day-curve{min-height:0;height:226px;padding:14px 10px 9px}
+  .day-head{flex-wrap:wrap;gap:8px}
+  .day-net strong{font-size:30px}
+  .day-head .day-steps{margin-left:auto!important}
+  #day-write{order:3;flex:1 0 100%;justify-content:center;min-height:46px;background:var(--cell)}
+}
+
+/* ---------- Very narrow phones: the title and the tab labels stay on one line */
+@media(max-width:345px){#view-dashboard .page-title{font-size:27px;white-space:nowrap}#app .dock .nav-item{font-size:9.5px;letter-spacing:-.05em}#view-dashboard .topbar-actions{gap:4px}#view-dashboard .topbar-actions .btn{padding-inline:8px!important}.clock-tile .zone-pick{padding-inline:10px}.clock-tile .zone-pick .ico{display:none}.week-step .plain:not(#week-label){width:24px}#trades-table .symbol{max-width:34vw}}
+@media(max-width:640px){#trades-table .symbol{max-width:40vw}}

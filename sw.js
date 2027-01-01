@@ -1,7 +1,7 @@
 /* Opens the app from this device and refreshes it in the background.
    Only the site's own files are kept here. Trades never pass through this worker. */
 const CACHE='tradebook-shell-1',ROOT=new URL('./',self.location).href;
-const FILE=/\.(?:js|css|woff2|svg|png)$/,SKIP=/^(?:api|connect|beta|ninjatrader|sync|android)\//;
+const FILE=/\.(?:js|css|woff2|svg|png|webp)$/,SKIP=/^(?:api|connect|beta|ninjatrader|sync|android)\//;
 const pathOf=href=>href.slice(ROOT.length).split(/[?#]/)[0];
 const partsOf=html=>[...new Set([...html.matchAll(/(?:src|href)="((?!https?:|data:|#)[^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)].map(m=>new URL(m[1],ROOT).href))];
 

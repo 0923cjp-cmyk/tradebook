@@ -1,5 +1,5 @@
 /* Responsive SVG chart for the trading journal. Series share a categorical x axis. */
-function plotJournalChart(host, {labels, series, bars, every, empty, reveal, format, compact, escape, onPick}) {
+function plotJournalChart(host, {labels, series, bars, every, empty, reveal, split, format, compact, escape, onPick}) {
   const width = host.clientWidth, height = host.clientHeight;
   if (!width || !height) return;
   host.drawnSize = width+'x'+height;
@@ -41,7 +41,12 @@ function plotJournalChart(host, {labels, series, bars, every, empty, reveal, for
   }
   const id = 'fill-'+host.id;
   const color = series[0].color;
-  let markup = '<defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".25"/><stop offset="1" stop-color="'+color+'" stop-opacity=".015"/></linearGradient></defs>';
+  // Split: profit above zero and loss below it each keep their own colour, in the line and under it.
+  const turn = (y(0)-top)/(bottom-top), at = (offset,name,alpha) => '<stop offset="'+offset+'" stop-color="var(--'+name+')"'+(alpha===undefined?'':' stop-opacity="'+alpha+'"')+'/>';
+  const span = 'gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+top+'" y2="'+bottom+'"';
+  let markup = split
+    ? '<defs><linearGradient id="'+id+'" '+span+'>'+at(0,'mint',.32)+at(turn,'mint',.03)+at(turn,'coral',.03)+at(1,'coral',.32)+'</linearGradient><linearGradient id="'+id+'-line" '+span+'>'+at(turn,'mint')+at(turn,'coral')+'</linearGradient></defs>'
+    : '<defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".25"/><stop offset="1" stop-color="'+color+'" stop-opacity=".015"/></linearGradient></defs>';
   for (const v of marks) {
     markup += '<path class="gridmark" d="M'+left+' '+y(v)+' H'+right+'"/><text x="'+(left-11)+'" y="'+(y(v)+4)+'" text-anchor="end">'+compact(v)+'</text>';
   }
@@ -62,7 +67,7 @@ function plotJournalChart(host, {labels, series, bars, every, empty, reveal, for
       const points = thin(line.data).map(i => point(i,line.data[i]));
       const d = 'M'+points.join(' L');
       if (series.length===1) markup += '<path d="'+d+' L'+point(n-1,0)+' L'+point(0,0)+' Z" fill="url(#'+id+')"/>';
-      markup += '<path d="'+d+'" fill="none" stroke="'+line.color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      markup += '<path d="'+d+'" fill="none" stroke="'+(split?'url(#'+id+'-line)':line.color)+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
       const last=line.data.length-1;
       const dot='cx="'+x(last)+'" cy="'+y(line.data[last])+'" fill="'+line.color+'"';
       markup += '<circle '+dot+' r="9" opacity=".14"/><circle '+dot+' r="4.8" stroke="var(--bg-1)" stroke-width="2"/>';
@@ -81,8 +86,9 @@ function plotJournalChart(host, {labels, series, bars, every, empty, reveal, for
     let message = '<small>'+escape(labels[idx].full)+'</small>';
     for (const line of series) {
       if (idx >= line.data.length) continue;
-      html += '<circle cx="'+pos+'" cy="'+y(line.data[idx])+'" r="4.5" fill="'+line.color+'" stroke="var(--bg-1)" stroke-width="2"/>';
-      message += '<div><i style="background:'+line.color+'"></i>'+escape(line.name)+' <b>'+format(line.data[idx])+'</b></div>';
+      const ink = split ? (line.data[idx]<0?'var(--coral)':'var(--mint)') : line.color;
+      html += '<circle cx="'+pos+'" cy="'+y(line.data[idx])+'" r="4.5" fill="'+ink+'" stroke="var(--bg-1)" stroke-width="2"/>';
+      message += '<div><i style="background:'+ink+'"></i>'+escape(line.name)+' <b>'+format(line.data[idx])+'</b></div>';
     }
     cursor.innerHTML = html;
     tip.innerHTML = message;
