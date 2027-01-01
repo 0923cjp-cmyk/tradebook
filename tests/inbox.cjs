@@ -54,6 +54,53 @@ test('A file or manual import of the same trade is not added twice',async()=>{
  assert.equal((await run([d],[{...manual,account:'OTHER'}])).fresh.length,2);
  await assert.rejects(()=>run([doc('2026-12-30',['bad|row'])]),/不完整/);
 });
+const sheet=(day,fills,positions,more={})=>({...doc(day,fills,positions,'LTE-1'),platform:'atas',...(positions?{}:{positions:undefined}),...more});
+const brief=o=>o.fresh.map(t=>[t.side,t.qty,t.entry,t.exit,t.fee]);
+test('ATAS: scaling in and out is one trade with average prices, a reversal starts the next',async()=>{
+ const c='MNQH7',d=sheet('2026-12-30',[f('1',0,1,1,100,{c}),f('2',5,1,2,103,{c,fee:2}),f('3',9,-1,1,110,{c}),f('4',20,-1,4,112,{c,fee:4}),f('5',30,1,2,111,{c,fee:2})],[['MNQH7',0]]);
+ const out=await run([d]);
+ assert.deepEqual(brief(out),[['LONG',3,102,111.33333333,6],['SHORT',2,112,111,4]]);
+ assert.deepEqual(out.fresh.map(t=>[t.source,t.brokerMode,t.contract,t.symbol,t.stop]),[['ATAS','atas',c,'MNQ',null],['ATAS','atas',c,'MNQ',null]]);
+ assert.equal((await run([d],out.fresh)).fresh.length,0);
+ assert.equal((await run([d],[],{ignored:[out.fresh[0].id]})).fresh.length,1);
+ // the same trade typed by hand with a rounded average is recognised
+ const hand={id:'h',symbol:'MNQ',side:'LONG',qty:3,entry:102,exit:111.3333,entryDate:out.fresh[0].entryDate,exitDate:out.fresh[0].exitDate};
+ assert.equal((await run([d],[hand])).fresh.length,1);
+ // old fills under new numbers are the same trades
+ const anew=sheet('2026-12-30',Object.values(d.fills).map((v,i)=>v.replace(/[^|]*$/,'n'+i)),[['MNQH7',0]]);
+ assert.equal((await run([anew],out.fresh)).fresh.length,0);
+ assert.equal((await run([d],[out.fresh[0],{...out.fresh[1],id:'z',brokerAccount:'LTE-2',account:'LTE-2'}])).fresh.length,1);
+ // no commission from the platform: the fee per lot applies
+ assert.equal((await run([sheet('2026-12-30',[f('1',0,1,2,100,{c,fee:0}),f('2',5,-1,2,103,{c,fee:0})])])).fresh[0].fee,6);
+});
+test('ATAS: the first stop on the losing side is the planned risk',async()=>{
+ const c='MNQH7',at=s=>new Date(T+s*1000).toISOString(),fills=[f('1',10,1,2,100,{c}),f('2',60,-1,2,110,{c}),f('3',100,-1,1,110,{c}),f('4',160,1,1,108,{c})];
+ const stops=v=>Object.fromEntries(v.map((x,i)=>['s'+i,x.join('|')]));
+ const out=await run([sheet('2026-12-30',fills,[],{stops:stops([[at(40),-1,2,99,c],[at(8),-1,2,95.25,c],[at(9),1,2,105,c],[at(9),-1,2,90,'NQH7'],[at(105),1,1,107,c],[at(110),1,1,115,c]])})]);
+ assert.deepEqual(out.fresh.map(t=>t.stop),[95.25,115]);
+});
+test('ATAS: overnight positions, missing history and late fills never shift other trades',async()=>{
+ const c='MNQH7',g=(id,s,sign,qty,price,day)=>f(id,s,sign,qty,price,{c,day});
+ // held overnight, closed the next day
+ const night=[sheet('2026-12-30',[g('1',0,1,1,100,0)],[[c,1]]),sheet('2026-12-31',[g('2',0,-1,1,120,1)],[[c,0]])];
+ assert.equal((await run(night.slice(0,1))).pending,1);assert.deepEqual(brief(await run(night)),[['LONG',1,100,120,2]]);
+ // closed and bought back: the day cancels out, but ATAS still reports the position
+ const back=[night[0],sheet('2026-12-31',[g('2',0,-1,1,120,1),g('3',60,1,1,118,1)],[[c,1]])];
+ assert.deepEqual(brief(await run(back)),[['LONG',1,100,120,2]]);assert.equal((await run(back)).pending,1);
+ // connected while a position was already open: its exit is unknown, the next day starts clean
+ const mid=[sheet('2026-12-30',[g('1',0,-1,1,100,0)],[[c,0]]),sheet('2026-12-31',[g('2',0,1,1,90,1)],[[c,1]]),sheet('2027-01-01',[g('3',0,-1,1,95,2)],[[c,0]])];
+ const out=await run(mid);assert.deepEqual(brief(out),[['LONG',1,90,95,2]]);assert.deepEqual(out.held.map(h=>[h.day,h.reason]),[['2026-12-30','position']]);assert.equal(out.pending,0);
+ // old history with a fill missing: later days are read on their own
+ const gap=[sheet('2026-12-28',[g('1',0,1,1,100,-2)]),sheet('2026-12-29',[g('2',0,-1,1,110,-1),g('3',9,1,1,105,-1)]),sheet('2026-12-30',[g('4',0,1,1,100,0),g('5',9,-1,1,101,0)])];
+ assert.deepEqual(brief(await run(gap)),[['SHORT',1,110,105,2],['LONG',1,100,101,2]]);
+ // the last fill arrives a moment after the position: nothing wrong is written, then all of it
+ const a=g('1',0,1,2,100,0),b=g('2',5,-1,1,110,0),z=g('3',6,-1,1,111,0);
+ assert.equal((await run([sheet('2026-12-30',[a,b],[[c,0]])])).fresh.length,0);
+ assert.deepEqual(brief(await run([sheet('2026-12-30',[a,b,z],[[c,0]])])),[['LONG',2,100,110.5,3]]);
+ // other contracts of the same account and desktop records beside it stay separate
+ const two=await run([sheet('2026-12-30',[a,f('2',5,-1,2,110,{c}),f('7',1,1,1,500,{c:'NQH7'}),f('8',2,-1,1,501,{c:'NQH7'})],[[c,0]]),doc('2026-12-30',[f('1',0,1,1,100),f('2',5,-1,1,110)])]);
+ assert.deepEqual(two.fresh.map(t=>[t.source,t.symbol,t.qty]).sort(),[['ATAS','MNQ',2],['ATAS','NQ',1],['Tradovate nt','MNQ',1]]);
+});
 const mono=spawnSync('mono',['--version']).status===0&&spawnSync('mcs',['--version']).status===0;
 test('Shipped add-on pairs once, uploads increments, resumes after restart and obeys disconnect',{skip:!mono&&'mono not installed',timeout:60000},async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tb-')),exe=path.join(dir,'t.exe'),root=path.join(__dirname,'..');
